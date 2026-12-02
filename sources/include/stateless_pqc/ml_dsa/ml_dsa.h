@@ -994,10 +994,25 @@ IPP_OWN_DECL(IppStatus,
 
 #if (_IPP32E >= _IPP32E_L9)
 
+/* Squeeze sizes of the 4-way samplers: 86 three-byte triples, 512 half-byte candidates */
+#define CP_ML_DSA_SAMPLENTT_BUFF_SIZE    (258)
+#define CP_ML_DSA_BOUNDED_POLY_BUFF_SIZE (256)
+
+/* Scratch for the 4-way sampler state and squeezed blocks, taken from the storage buffer
+   instead of the stack */
+#define CP_ML_DSA_REJNTT_MB4_SCRATCH     (STATE_x4_SIZE + 4 * CP_ML_DSA_SAMPLENTT_BUFF_SIZE)
+#define CP_ML_DSA_REJBOUNDED_MB4_SCRATCH (STATE_x4_SIZE + 4 * CP_ML_DSA_BOUNDED_POLY_BUFF_SIZE)
+
 #define cp_ml_rejNTTPoly_MB4 OWNAPI(cp_ml_rejNTTPoly_MB4)
 IPP_OWN_DECL(IppStatus,
              cp_ml_rejNTTPoly_MB4,
-             (Ipp8u * rho1, Ipp8u* rho2, Ipp8u* rho3, Ipp8u* rho4, Ipp32s numBuffers, IppPoly* a))
+             (Ipp8u * rho1,
+              Ipp8u* rho2,
+              Ipp8u* rho3,
+              Ipp8u* rho4,
+              Ipp32s numBuffers,
+              IppPoly* a,
+              IppsMLDSAState* mldsaCtx))
 
 #define cp_ml_rejBoundedPoly_MB4 OWNAPI(cp_ml_rejBoundedPoly_MB4)
 IPP_OWN_DECL(IppStatus,

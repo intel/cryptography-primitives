@@ -123,8 +123,14 @@ IPP_OWN_DEFN(IppStatus,  cp_MLDSA_VerifyCore, (const Ipp8u* mu,
     }
 
     const Ipp8u* c_ = sig; // first lambda/4 bytes
-    IppPoly c;
-    sts = cp_ml_sampleInBall(c_, &c, mldsaCtx);
+#if (_IPP32E >= _IPP32E_L9)
+    /* with the 4-way samplers, c lives in the storage buffer to keep the peak stack low */
+    CP_ML_ALLOCATE_ALIGNED_POLY(c, pStorage)
+#else
+    IppPoly cBuf;
+    IppPoly* c = &cBuf;
+#endif
+    sts = cp_ml_sampleInBall(c_, c, mldsaCtx);
     IPP_BADARG_RET((sts != ippStsNoErr), sts);
 
     // 𝐰_ = NTT^(−1)(𝐀 * NTT(𝐳) − NTT(𝑐) * NTT(𝐭1 * 2^d)) // 𝐰_ = 𝐀*𝐳 − 𝑐*𝐭1 * 2^d
@@ -135,7 +141,7 @@ IPP_OWN_DEFN(IppStatus,  cp_MLDSA_VerifyCore, (const Ipp8u* mu,
         }
         cp_ml_expandMatrixMultiplyVectorNTT(rho, z, w_, mldsaCtx);
     }
-    cp_ml_NTT(&c);
+    cp_ml_NTT(c);
 
     IppPoly* t1 = z;
     cp_ml_pkDecode(pk, t1, mldsaCtx);
@@ -143,10 +149,14 @@ IPP_OWN_DEFN(IppStatus,  cp_MLDSA_VerifyCore, (const Ipp8u* mu,
         IppPoly* c_t1 = t1 + i;
         cp_ml_scalarNTT(t1 + i, c_t1, 1 << CP_ML_DSA_D);
         cp_ml_NTT(c_t1);
-        cp_ml_multiplyNTT(&c, c_t1, c_t1);
+        cp_ml_multiplyNTT(c, c_t1, c_t1);
         cp_ml_subNTT(w_ + i, c_t1, w_ + i);
         cp_ml_inverseNTT(w_ + i, 1);
     }
+#if (_IPP32E >= _IPP32E_L9)
+    CP_ML_RELEASE_ALIGNED_POLY(pStorage, sts) // c
+    IPP_BADARG_RET((sts != ippStsNoErr), sts);
+#endif
 
     // 𝐰1_ = UseHint(𝐡, 𝐰_)
     IppPoly* w1_ = h;
