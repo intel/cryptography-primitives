@@ -90,7 +90,7 @@
 %elifidn __OUTPUT_FORMAT__, win64
   %assign IPP_BINARY_FORMAT 3
 %else
-  %fatal Unsupported output format: __OUTPUT_FORMAT__. Shall be: elf32, elf64, win32, win64, macho64
+  %fatal Unsupported output format: __OUTPUT_FORMAT__. Shall be: elf32, elf64, win32, win64
 %endif
 
 %ifdef _MERGED_BLD

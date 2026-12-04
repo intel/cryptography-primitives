@@ -103,7 +103,7 @@ ALIGNMODE p6,16
     %endif
   %endif
 
-  ; __cdecl on WIN32/OSXEM64T obligates to have undersore prefix decoration.
+  ; __cdecl on WIN32 obligates to have undersore prefix decoration.
   ; Only PUBLIC functions are decorated.
   %ifidni %%visibility, PUBLIC
     %if (IPP_BINARY_FORMAT == 2) ; WIN32

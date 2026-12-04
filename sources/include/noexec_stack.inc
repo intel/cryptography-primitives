@@ -29,9 +29,7 @@
 
 ; noexec stack
 %ifdef LINUX32
-  %ifndef OSX32
 section .note.GNU-stack noalloc noexec nowrite progbits
-  %endif
 %endif
 
 ; noexec stack
