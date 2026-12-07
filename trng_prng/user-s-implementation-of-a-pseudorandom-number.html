@@ -826,9 +826,16 @@ document.write(`
             <nav aria-label="Page">
                 <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#syntax">Syntax</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#include-files">Include Files</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#parameters">Parameters</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#description">Description</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#return-values">Return Values</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#random-number-generation-in-multithreaded-applications">Random Number Generation in Multithreaded Applications</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#default-rng-when-rndfunc-is-null">Default RNG When <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> Is NULL</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#using-a-drbg-as-the-rng-callback">Using a DRBG as the RNG Callback</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#security-requirements">Security Requirements</a></li>
 </ul>
             </nav>
         </div>
@@ -842,31 +849,35 @@ document.write(`
                   
   <section id="user-s-implementation-of-a-pseudorandom-number-generator">
 <span id="users-implementation-of-a-pseudorandom-num-gen"></span><h1>User’s Implementation of a Pseudorandom Number Generator<a class="headerlink" href="#user-s-implementation-of-a-pseudorandom-number-generator" title="Link to this heading">#</a></h1>
-<p>Both functions ippsPRNGGen and ippsPRNGGen_BN, as well as their
-supplementary functions represent the implementation of the pseudorandom
-number generator in the IPPCP library. This given implementation is
-based on recommendations made in <a class="reference internal" href="../bibliography.html#term-FIPS-PUB-186-2"><span class="xref std std-term">FIPS PUB 186-2</span></a>. If
-you prefer to use the implementation of the pseudorandom number
-generator which is different from the given, you can still use IPPCP
-library. To do this, use the following definition of the generator
-introduced by the IPPCP library:</p>
+<p>Functions that need random numbers take two parameters: <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> and <code class="docutils literal notranslate"><span class="pre">pRndParam</span></code>.
+<code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> is a callback of the <code class="docutils literal notranslate"><span class="pre">IppBitSupplier</span></code> type. The library calls it with <code class="docutils literal notranslate"><span class="pre">pRndParam</span></code>
+each time it needs random bits. You can pass your own generator or a generator built on this
+library, for example on the <a class="reference internal" href="../drbg/hash-drbg-index.html#hash-drbg-index"><span class="std std-ref">Hash DRBG</span></a>
+(see <a class="reference internal" href="#rng-drbg-callback"><span class="std std-ref">Using a DRBG as the RNG Callback</span></a>). Some functions also accept
+<code class="docutils literal notranslate"><span class="pre">NULL</span></code> and then use a default generator
+(see <a class="reference internal" href="#rng-multithreaded"><span class="std std-ref">Random Number Generation in Multithreaded Applications</span></a>).</p>
 <section id="syntax">
 <h2>Syntax<a class="headerlink" href="#syntax" title="Link to this heading">#</a></h2>
-<p>typedef IppStatus(_STDCALL *IppBitSupplier)(Ipp32u* pData, int nBits,
-void* pEbsParams);</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="k">typedef</span><span class="w"> </span><span class="n">IppStatus</span><span class="w"> </span><span class="p">(</span><span class="n">IPP_CALL</span><span class="w"> </span><span class="o">*</span><span class="n">IppBitSupplier</span><span class="p">)(</span><span class="n">Ipp32u</span><span class="o">*</span><span class="w"> </span><span class="n">pRand</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">nBits</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">pEbsParams</span><span class="p">);</span>
+</pre></div>
+</div>
+</section>
+<section id="include-files">
+<h2>Include Files<a class="headerlink" href="#include-files" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ippcp.h</span></code></p>
 </section>
 <section id="parameters">
 <h2>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <tbody>
-<tr class="row-odd"><td><p>pData</p></td>
-<td><p>Pointer to the output data.</p></td>
+<tr class="row-odd"><td><p>pRand</p></td>
+<td><p>Pointer to the output buffer of <code class="docutils literal notranslate"><span class="pre">(nBits</span> <span class="pre">+</span> <span class="pre">31)</span> <span class="pre">/</span> <span class="pre">32</span></code> 32-bit words.</p></td>
 </tr>
 <tr class="row-even"><td><p>nBits</p></td>
-<td><p>Number of generated data bits.</p></td>
+<td><p>Number of random bits to generate.</p></td>
 </tr>
 <tr class="row-odd"><td><p>pEbsParams</p></td>
-<td><p>Pointer to the user defined context.</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">pRndParam</span></code> value passed to the library function. Use it to pass the generator state.</p></td>
 </tr>
 </tbody>
 </table>
@@ -874,22 +885,133 @@ void* pEbsParams);</p>
 </section>
 <section id="description">
 <h2>Description<a class="headerlink" href="#description" title="Link to this heading">#</a></h2>
-<p>This declaration is included in the ippcp.h file. The function generates
-any data (probably pseudorandom numbers) of the specified nBits length.</p>
+<p>The callback fills the low <code class="docutils literal notranslate"><span class="pre">nBits</span></code> bits of <code class="docutils literal notranslate"><span class="pre">pRand</span></code> with random bits and sets the unused high
+bits of the last word to zero. The generator must meet the requirements in
+<a class="reference internal" href="#rng-security-requirements"><span class="std std-ref">Security Requirements</span></a>.</p>
+<p>If the callback returns any value other than <code class="docutils literal notranslate"><span class="pre">ippStsNoErr</span></code>, the calling function stops with an
+error. Most functions return the callback’s status as-is. Some, for example the RSA functions,
+return <code class="docutils literal notranslate"><span class="pre">ippStsErr</span></code> instead.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ippsGFpECSetPointRandom</span></code> and <code class="docutils literal notranslate"><span class="pre">ippsDLPValidateDH</span></code> also require a non-NULL <code class="docutils literal notranslate"><span class="pre">pRndParam</span></code>.</p>
 </section>
 <section id="return-values">
 <h2>Return Values<a class="headerlink" href="#return-values" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <tbody>
 <tr class="row-odd"><td><p>ippStsNoErr</p></td>
-<td><p>Indicates no error. Any other value indicates an error or warning.</p></td>
-</tr>
-<tr class="row-even"><td><p>ippStsErr</p></td>
-<td><p>Indicates an error condition.</p></td>
+<td><p>Indicates no error. Any other value indicates an error.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+</section>
+<section id="random-number-generation-in-multithreaded-applications">
+<span id="rng-multithreaded"></span><h2>Random Number Generation in Multithreaded Applications<a class="headerlink" href="#random-number-generation-in-multithreaded-applications" title="Link to this heading">#</a></h2>
+<p>The default generator reads a hardware entropy source on every call, so it does not scale with
+the number of threads. For multithreaded or high-throughput use, give each thread its own DRBG.</p>
+<section id="default-rng-when-rndfunc-is-null">
+<h3>Default RNG When <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> Is NULL<a class="headerlink" href="#default-rng-when-rndfunc-is-null" title="Link to this heading">#</a></h3>
+<p>If <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> is <code class="docutils literal notranslate"><span class="pre">NULL</span></code>, these functions get random bits from <code class="docutils literal notranslate"><span class="pre">ippsTRNGenRDSEED</span></code>:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Function</p></th>
+<th class="head"><p>Random bytes per call</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ippsMLKEM_KeyGen</span></code></p></td>
+<td><p>64</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ippsMLKEM_Encaps</span></code>, <code class="docutils literal notranslate"><span class="pre">ippsMLDSA_KeyGen</span></code>, <code class="docutils literal notranslate"><span class="pre">ippsMLDSA_Sign</span></code></p></td>
+<td><p>32</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ippsLMSKeyGen</span></code></p></td>
+<td><p>n + 16</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ippsLMSSign</span></code></p></td>
+<td><p>n</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ippsXMSSKeyGen</span></code></p></td>
+<td><p>3n</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Here n is the hash output size of the parameter set in bytes. <code class="docutils literal notranslate"><span class="pre">ippsMLKEM_Decaps</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ippsMLDSA_Verify</span></code>, <code class="docutils literal notranslate"><span class="pre">ippsLMSVerify</span></code>, <code class="docutils literal notranslate"><span class="pre">ippsXMSSSign</span></code>, and <code class="docutils literal notranslate"><span class="pre">ippsXMSSVerify</span></code> do not use
+random numbers. All other functions that take <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> (RSA, ECC, DLP, prime generation)
+require a non-NULL callback.</p>
+<p>RDSEED reads the hardware entropy source directly. Its output rate is limited, depends on the
+platform, and is shared by all cores of the processor. When many threads call these functions at
+the same time, they compete for RDSEED: each call waits longer, and total throughput stops growing
+with the number of threads.</p>
+<p>If RDSEED has no data ready, the library retries each 64-bit read up to 320 times. If a read still
+fails, the function returns <code class="docutils literal notranslate"><span class="pre">ippStsErr</span></code>. If the CPU does not support RDSEED, the function
+returns <code class="docutils literal notranslate"><span class="pre">ippStsNotSupportedModeErr</span></code>. Always check the returned status.</p>
+<p>A DRBG reads entropy only when it is seeded or reseeded, so most calls do not use RDSEED.</p>
+</section>
+<section id="using-a-drbg-as-the-rng-callback">
+<span id="rng-drbg-callback"></span><h3>Using a DRBG as the RNG Callback<a class="headerlink" href="#using-a-drbg-as-the-rng-callback" title="Link to this heading">#</a></h3>
+<p>To use the library’s <a class="reference internal" href="../drbg/hash-drbg-index.html#hash-drbg-index"><span class="std std-ref">Hash DRBG</span></a> as <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code>:</p>
+<ol class="arabic simple">
+<li><p>Once per thread, create the DRBG:</p>
+<ul class="simple">
+<li><p>Get the context sizes with <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_EntropyInputCtxGetSize</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_GetSize</span></code>, and allocate both contexts. The entropy input buffer must hold at
+least 1.5 times the security strength: 384 bits for strength 256.</p></li>
+<li><p>Call <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_EntropyInputCtxInit</span></code>, <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Init</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Instantiate</span></code>. Strength 256 covers every parameter set in
+<a class="reference internal" href="#rng-security-requirements"><span class="std std-ref">Security Requirements</span></a>. With a <code class="docutils literal notranslate"><span class="pre">NULL</span></code> entropy callback,
+the DRBG gets its entropy from RDSEED, or from RDRAND if RDSEED fails. To use a specific
+entropy source, pass your own callback to <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_EntropyInputCtxInit</span></code>.</p></li>
+</ul>
+</li>
+<li><p>Write an <code class="docutils literal notranslate"><span class="pre">IppBitSupplier</span></code> callback that calls <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Gen</span></code> with the thread’s
+contexts, the instantiated security strength, no prediction resistance, and no additional
+input, and returns its status. <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Gen</span></code> accepts up to 65536 bits per call.</p></li>
+<li><p>Pass the callback as <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> and the thread’s contexts as <code class="docutils literal notranslate"><span class="pre">pRndParam</span></code>.</p></li>
+<li><p>When the thread ends, call <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Uninstantiate</span></code> to zeroize the DRBG state, then
+free both contexts.</p></li>
+</ol>
+<p>Notes:</p>
+<ul class="simple">
+<li><p><strong>State ownership.</strong> The DRBG state is not thread-safe. Use one DRBG per thread, or protect a
+shared one with a lock. After <code class="docutils literal notranslate"><span class="pre">fork()</span></code>, create a new DRBG in the child. Otherwise the parent
+and child produce the same random bits.</p></li>
+<li><p><strong>Seeding and reseeding.</strong> <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Instantiate</span></code> seeds the DRBG.
+<code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Gen</span></code> reseeds it after 2<sup>24</sup> requests. Call <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Reseed</span></code> to
+add fresh entropy sooner.</p></li>
+<li><p><strong>Errors.</strong> Check the status of every DRBG call. If <code class="docutils literal notranslate"><span class="pre">ippsHashDRBG_Gen</span></code> fails, it clears the
+DRBG state: instantiate the DRBG again before the next call. A failed callback is reported as
+described in <a class="reference internal" href="#users-implementation-of-a-pseudorandom-num-gen"><span class="std std-ref">Description</span></a> above.</p></li>
+</ul>
+</section>
+</section>
+<section id="security-requirements">
+<span id="rng-security-requirements"></span><h2>Security Requirements<a class="headerlink" href="#security-requirements" title="Link to this heading">#</a></h2>
+<p>Use an approved random bit generator (NIST SP 800-90A/B/C) with a security strength at least as
+high as the algorithm needs. FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA) set these minimum strengths:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter set</p></th>
+<th class="head"><p>Security strength</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ML-KEM-512, ML-DSA-44</p></td>
+<td><p>128 bits</p></td>
+</tr>
+<tr class="row-odd"><td><p>ML-KEM-768, ML-DSA-65</p></td>
+<td><p>192 bits</p></td>
+</tr>
+<tr class="row-even"><td><p>ML-KEM-1024, ML-DSA-87</p></td>
+<td><p>256 bits</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For LMS, see the <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> parameter of <code class="docutils literal notranslate"><span class="pre">ippsLMSKeyGen</span></code> and <code class="docutils literal notranslate"><span class="pre">ippsLMSSign</span></code>.</p>
+<p>The library’s <a class="reference internal" href="../drbg/hash-drbg-index.html#hash-drbg-index"><span class="std std-ref">Hash DRBG</span></a> implements SP 800-90A. <code class="docutils literal notranslate"><span class="pre">ippsPRNGen</span></code> implements
+the older FIPS 186-2 generator, which is not approved for these algorithms.</p>
 </section>
 </section>
 
@@ -939,9 +1061,16 @@ any data (probably pseudorandom numbers) of the specified nBits length.</p>
   <nav class="bd-toc-nav page-toc">
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#syntax">Syntax</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#include-files">Include Files</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#parameters">Parameters</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#description">Description</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#return-values">Return Values</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#random-number-generation-in-multithreaded-applications">Random Number Generation in Multithreaded Applications</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#default-rng-when-rndfunc-is-null">Default RNG When <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> Is NULL</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#using-a-drbg-as-the-rng-callback">Using a DRBG as the RNG Callback</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#security-requirements">Security Requirements</a></li>
 </ul>
   </nav></div>
 

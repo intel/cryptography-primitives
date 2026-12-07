@@ -873,9 +873,9 @@ Size is greater or equal to the value returned by <code class="docutils literal 
 <tr class="row-odd"><td><p>rndFunc</p></td>
 <td><p>Pointer to the random number generator function that is used for private key generation.
 The function should be defined as:
-<code class="docutils literal notranslate"><span class="pre">IppStatus</span> <span class="pre">rndFunc(Ipp8u*</span> <span class="pre">pRnd,</span> <span class="pre">int</span> <span class="pre">size,</span> <span class="pre">void*</span> <span class="pre">pRndParam)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">IppStatus</span> <span class="pre">rndFunc(Ipp32u*</span> <span class="pre">pRnd,</span> <span class="pre">int</span> <span class="pre">nBits,</span> <span class="pre">void*</span> <span class="pre">pRndParam)</span></code>.
 This function must be cryptographically secure.
-The <code class="docutils literal notranslate"><span class="pre">size</span></code> parameter is the size of the buffer in bytes.
+The <code class="docutils literal notranslate"><span class="pre">nBits</span></code> parameter is the number of bits to generate.
 The <code class="docutils literal notranslate"><span class="pre">pRndParam</span></code> parameter is a pointer to the user-defined parameter.
 If <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> is NULL then <code class="docutils literal notranslate"><span class="pre">TRNGenRDSEED</span></code> is used as a random number generator.</p></td>
 </tr>
@@ -899,7 +899,8 @@ the user through the <code class="docutils literal notranslate"><span class="pre
 <a class="reference internal" href="../trng_prng/user-s-implementation-of-a-pseudorandom-number.html#users-implementation-of-a-pseudorandom-num-gen"><span class="std std-ref">User’s Implementation of a RNG</span></a>
 for more information regarding creation the customer’s defined RNG object.
 If <code class="docutils literal notranslate"><span class="pre">rndFunc</span></code> is <code class="docutils literal notranslate"><span class="pre">NULL</span></code>, the internal default random number generator
-based on <code class="docutils literal notranslate"><span class="pre">RDRAND</span></code> hardware instruction is used.</p>
+based on <code class="docutils literal notranslate"><span class="pre">RDSEED</span></code> hardware instruction is used.
+For multithreaded use, see <a class="reference internal" href="../trng_prng/user-s-implementation-of-a-pseudorandom-number.html#rng-multithreaded"><span class="std std-ref">Random Number Generation in Multithreaded Applications</span></a>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">pPrvKey</span></code> and <code class="docutils literal notranslate"><span class="pre">pPubKey</span></code> are output parameters.</p>
 </section>
 <section id="return-values">
