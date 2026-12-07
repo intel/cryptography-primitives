@@ -66,6 +66,7 @@ This function internally uses the random number generator (RNG) provided by the 
 parameter, please see :ref:`User's Implementation of a RNG <users-implementation-of-a-pseudorandom-num-gen>`
 for more information on creating a customer-defined RNG object. If ``rndFunc`` is ``NULL``, an internal
 default random number generator based on the ``RDSEED`` hardware instruction is used.
+For multithreaded use, see :ref:`Random Number Generation in Multithreaded Applications <rng-multithreaded>`.
 
 Return Values
 -------------

@@ -38,10 +38,10 @@ Parameters
    * -  rndFunc
      -  Pointer to the random number generator function that is used for private key generation.
         The function should be defined as:
-        ``IppStatus rndFunc(Ipp8u* pRnd, int size, void* pRndParam)``.
+        ``IppStatus rndFunc(Ipp32u* pRnd, int nBits, void* pRndParam)``.
         This function must be cryptographically secure.
         Security strength must be ``8*m`` bits, where ``m`` is the length of the hash function output.
-        The ``size`` parameter is the size of the buffer in bytes.
+        The ``nBits`` parameter is the number of bits to generate.
         The ``pRndParam`` parameter is a pointer to the user-defined parameter.
         If ``rndFunc`` is NULL then ``TRNGenRDSEED`` is used as a random number generator.
    * -  pRndParam
@@ -62,7 +62,8 @@ the user through the ``rndFunc`` parameter, please see
 :ref:`User's Implementation of a RNG <users-implementation-of-a-pseudorandom-num-gen>`
 for more information regarding creation the customer's defined RNG object.
 If ``rndFunc`` is ``NULL``, the internal default random number generator
-based on ``RDRAND`` hardware instruction is used.
+based on ``RDSEED`` hardware instruction is used.
+For multithreaded use, see :ref:`Random Number Generation in Multithreaded Applications <rng-multithreaded>`.
 
 ``pPrvKey`` and ``pPubKey`` are output parameters.
 

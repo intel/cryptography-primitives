@@ -50,6 +50,7 @@ This function uses internally the random number generator (RNG) provided by the 
 parameter, please see :ref:`User's Implementation of a RNG <users-implementation-of-a-pseudorandom-num-gen>`
 for more information regarding creation the customer's defined RNG object. If ``rndFunc`` is ``NULL``, the internal
 default random number generator based on ``RDSEED`` hardware instruction is used.
+For multithreaded use, see :ref:`Random Number Generation in Multithreaded Applications <rng-multithreaded>`.
 
 Return Values
 -------------
