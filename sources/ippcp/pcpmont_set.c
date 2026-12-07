@@ -29,17 +29,6 @@
 #include "pcptool.h"
 
 
-/* Auxilirary function */
-IPPCP_INLINE int cpGetBitSize(Ipp32u offset, Ipp32u val)
-{
-    int bitSize = 31;
-    if (val == 0)
-        return 0;
-    while ((val & (1u << bitSize)) == 0)
-        bitSize--;
-    return (int)offset + bitSize;
-}
-
 /*F*
 // Name: cpMontSet
 //
@@ -66,11 +55,19 @@ IPP_OWN_DEFN(IppStatus, cpMontSet, (const Ipp32u* pModulus, cpSize len32, IppsMo
     IPP_BADARG_RET(MNT_ROOM(pMont) < (int)(INTERNAL_BNU_LENGTH(len32)), ippStsOutOfRangeErr);
 
     {
-        const int poolLen  = MOD_MAXPOOL(MNT_ENGINE(pMont));
-        int modulusBitSize = cpGetBitSize((Ipp32u)((len32 - 1) << 5), pModulus[len32 - 1]);
+        const int poolLen = MOD_MAXPOOL(MNT_ENGINE(pMont));
+        int modulusBitSize;
 
-        gsModEngineInit(MNT_ENGINE(pMont), pModulus, modulusBitSize, poolLen, gsModArithMont());
+        /* skip leading zero words; the modulus is odd, so the top word is non-zero
+        // after this. The modulus and its length are public, so a plain scan is fine */
+        while (len32 > 1 && 0 == pModulus[len32 - 1])
+            len32--;
+        modulusBitSize = BITSIZE_BNU32(pModulus, len32);
 
-        return ippStsNoErr;
+        return gsModEngineInit(MNT_ENGINE(pMont),
+                               pModulus,
+                               modulusBitSize,
+                               poolLen,
+                               gsModArithMont());
     }
 }

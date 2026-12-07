@@ -8,6 +8,7 @@ This is a list of notable changes to Intel® Cryptography Primitives Library, in
 - Reduced the peak stack use of ML-DSA key generation, signing and verification on CPUs with Intel® AVX2 and above. The 4-way sampling work buffers now use the scratch buffer provided by the caller, so `ippsMLDSA_KeyGenBufferGetSize`, `ippsMLDSA_VerifyBufferGetSize` and `ippsMLDSA_Verify_Mu_BufferGetSize` (and `ippsMLDSA_SignBufferGetSize` for ML-DSA-44) return larger sizes there.
 
 ### Fixes
+- Fixed `ippsMontSet` for a modulus whose most significant 32-bit word is 1 (bit length 32\*k+1, for example 3073 bits). The context dropped that word, so `ippsMontGet`, `ippsMontForm`, `ippsMontMul` and `ippsMontExp` used a wrong modulus. `ippsMontSet` also now sets a modulus passed with leading zero words.
 - Fixed the CPU checks in the single-CPU multi-buffer libraries (built with `MERGED_BLD` off): `mbx_is_crypto_mb_applicable()` and `mbx_get_algo_info()` now describe the library's own code path. Before, the `l9` library reported the `k1` algorithms as available on CPUs with Intel® AVX-512, and the `k1` library crashed with an illegal instruction in these functions on CPUs without Intel® AVX-512.
 
 ## Intel(R) Cryptography Primitives Library 2.4.0
