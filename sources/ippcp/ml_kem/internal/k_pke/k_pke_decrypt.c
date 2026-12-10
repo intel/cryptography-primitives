@@ -60,19 +60,29 @@ IPP_OWN_DEFN(IppStatus, cp_KPKE_Decrypt, (Ipp8u * message,
         sts = cp_byteDecode(&u[i], d_u, c1 + i * 32 * d_u, 32 * d_u * (k - i));
         IPP_BADARG_RET((sts != ippStsNoErr), sts);
 
+#if defined(MLKEM_OPT_POLYPACK)
+        sts = cp_polyDecompress(&u[i], d_u);
+        IPP_BADARG_RET((sts != ippStsNoErr), sts);
+#else
         for (Ipp32u j = 0; j < 256; j++) {
             sts = cp_Decompress((Ipp16u*)&u[i].values[j], u[i].values[j], d_u);
             IPP_BADARG_RET((sts != ippStsNoErr), sts);
         }
+#endif
     }
 
     /* 4: v` <- Decompress_{d_{v}}(cp_byteDecode_{d_{v}}(c2)) */
     sts = cp_byteDecode(v, d_v, c2, 32 * d_v);
     IPP_BADARG_RET((sts != ippStsNoErr), sts);
+#if defined(MLKEM_OPT_POLYPACK)
+    sts = cp_polyDecompress(v, d_v);
+    IPP_BADARG_RET((sts != ippStsNoErr), sts);
+#else
     for (Ipp32u j = 0; j < 256; j++) {
         sts = cp_Decompress((Ipp16u*)&v->values[j], v->values[j], d_v);
         IPP_BADARG_RET((sts != ippStsNoErr), sts);
     }
+#endif
 
     /* 5: s` <- cp_byteDecode_{12}(dk_{pke}) */
     for (Ipp8u i = 0; i < k; i++) {
@@ -82,6 +92,7 @@ IPP_OWN_DEFN(IppStatus, cp_KPKE_Decrypt, (Ipp8u * message,
 
     /* 6: w <- v` - cp_NTT^{-1}(s`^{T} * cp_NTT(u`)) */
     cp_NTT(&u[0]);
+    /* not cp_basemulAcc: u is a raw NTT output (up to 8q), outside its bound */
     cp_multiplyNTT(&s[0], &u[0], w);
     CP_ML_ALLOCATE_ALIGNED_POLY(tmpPoly, pStorage)
     for (Ipp8u i = 1; i < k; i++) {
@@ -94,10 +105,15 @@ IPP_OWN_DEFN(IppStatus, cp_KPKE_Decrypt, (Ipp8u * message,
     cp_polySub(v, w, w);
 
     /* 7: m <- cp_byteEncode_{1}(Compress_{1}(w)) */
+#if defined(MLKEM_OPT_POLYPACK)
+    sts = cp_polyCompress(w, 1);
+    IPP_BADARG_RET((sts != ippStsNoErr), sts);
+#else
     for (Ipp32u j = 0; j < 256; j++) {
         sts = cp_Compress((Ipp16u*)&w->values[j], w->values[j], 1);
         IPP_BADARG_RET((sts != ippStsNoErr), sts);
     }
+#endif
     sts = cp_byteEncode(message, 1, w);
     IPP_BADARG_RET((sts != ippStsNoErr), sts);
 

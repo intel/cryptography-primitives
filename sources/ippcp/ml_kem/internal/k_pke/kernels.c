@@ -26,10 +26,45 @@
 #define CP_D_MAX (12)
 #define CP_D_MIN (1)
 
+#if defined(MLKEM_OPT_POLYPACK)
+/* Fast paths only: AVX-512 (pack_avx512.h), AVX2 (pack_avx2.h) or C (pack_c.h), picked by
+ * the CP_* macros below. They cover d 1, 4, 5, 10, 11, 12 and eta 2, 3; other values return
+ * an error (no caller passes them). The scalar code below is not built. The API functions
+ * are at the end of the file. */
+#if defined(MLKEM_OPT_PACK)
+#include "ml_kem/internal/k_pke/pack_avx512.h"
+#define CP_PACK_ROW(d)             cp_pack512_row(d)
+#define CP_BYTE_ENCODE(B, d, p, r) cp_byteEncode512((B), (d), (p), (r))
+#define CP_BYTE_DECODE(p, d, B, r) cp_byteDecode512((p), (d), (B), (r))
+#define CP_CBD(p, s, eta)          cp_cbd512((p), (s), (eta))
+#define CP_COMPRESS(p, d)          cp_compress512((p), (d))
+#define CP_DECOMPRESS(p, d)        cp_decompress512((p), (d))
+#elif defined(MLKEM_OPT_AVX2)
+#include "ml_kem/internal/k_pke/pack_avx2.h"
+#define CP_PACK_ROW(d)             cp_pack256_row(d)
+#define CP_BYTE_ENCODE(B, d, p, r) cp_byteEncode256((B), (d), (p), (r))
+#define CP_BYTE_DECODE(p, d, B, r) cp_byteDecode256((p), (d), (B), (r))
+#define CP_CBD(p, s, eta)          cp_cbd256((p), (s), (eta))
+#define CP_COMPRESS(p, d)          cp_compress256((p), (d))
+#define CP_DECOMPRESS(p, d)        cp_decompress256((p), (d))
+#else
+#include "ml_kem/internal/k_pke/pack_c.h"
+/* d values of the parameter sets */
+#define CP_PACK_ROW(d) \
+    (((d) == 1 || (d) == 4 || (d) == 5 || (d) == 10 || (d) == 11 || (d) == 12) ? 0 : -1)
+#define CP_BYTE_ENCODE(B, d, p, r) cp_byteEncodeC((B), (d), (p))
+#define CP_BYTE_DECODE(p, d, B, r) cp_byteDecodeC((p), (d), (B))
+#define CP_CBD(p, s, eta)          cp_cbdC((p), (s), (eta))
+#define CP_COMPRESS(p, d)          cp_compressC((p), (d))
+#define CP_DECOMPRESS(p, d)        cp_decompressC((p), (d))
+#endif
+#endif
+
 //-------------------------------//
 //      Internal functions
 //-------------------------------//
 
+#if !defined(MLKEM_OPT_POLYPACK) /* scalar code: only without the fast paths */
 /*
  * Algorithm 3: Converts a bit array (of a length that is a multiple of eight) into an array of bytes.
  *
@@ -340,3 +375,51 @@ IPP_OWN_DEFN(IppStatus, cp_samplePolyCBD, (Ipp16sPoly * pPoly, const Ipp8u* pSee
 
     return sts;
 }
+#endif /* #if !defined(MLKEM_OPT_POLYPACK) */
+
+#if defined(MLKEM_OPT_POLYPACK)
+/* same checks, statuses and bytes as the scalar code for the supported d / eta */
+IPP_OWN_DEFN(IppStatus, cp_byteEncode, (Ipp8u * B, const Ipp16u d, const Ipp16sPoly* pPolyF))
+{
+    IPP_BADARG_RET(((d < CP_D_MIN) || (d > CP_D_MAX)), ippStsOutOfRangeErr);
+    int r = CP_PACK_ROW(d);
+    IPP_BADARG_RET((r < 0), ippStsOutOfRangeErr);
+    CP_BYTE_ENCODE(B, d, pPolyF->values, r);
+    return ippStsNoErr;
+}
+
+IPP_OWN_DEFN(IppStatus,
+             cp_byteDecode,
+             (Ipp16sPoly * pPolyF, const Ipp16u d, const Ipp8u* B, const int bByteSize))
+{
+    IPP_BADARG_RET(((d < CP_D_MIN) || (d > CP_D_MAX)), ippStsOutOfRangeErr);
+    IPP_BADARG_RET((bByteSize < 32 * d), ippStsOutOfRangeErr);
+    int r = CP_PACK_ROW(d);
+    IPP_BADARG_RET((r < 0), ippStsOutOfRangeErr);
+    CP_BYTE_DECODE(pPolyF->values, d, B, r);
+    return ippStsNoErr;
+}
+
+IPP_OWN_DEFN(IppStatus, cp_samplePolyCBD, (Ipp16sPoly * pPoly, const Ipp8u* pSeed, const Ipp8u eta))
+{
+    IPP_BADARG_RET((eta != 2 && eta != 3), ippStsBadArgErr);
+    CP_CBD(pPoly->values, pSeed, eta);
+    return ippStsNoErr;
+}
+
+IPP_OWN_DEFN(IppStatus, cp_polyCompress, (Ipp16sPoly * pPoly, const Ipp16u d))
+{
+    IPP_BADARG_RET(((d < CP_D_MIN) || (d >= CP_D_MAX)), ippStsOutOfRangeErr);
+    IPP_BADARG_RET((CP_PACK_ROW(d) < 0), ippStsOutOfRangeErr);
+    CP_COMPRESS(pPoly->values, d);
+    return ippStsNoErr;
+}
+
+IPP_OWN_DEFN(IppStatus, cp_polyDecompress, (Ipp16sPoly * pPoly, const Ipp16u d))
+{
+    IPP_BADARG_RET(((d < CP_D_MIN) || (d >= CP_D_MAX)), ippStsOutOfRangeErr);
+    IPP_BADARG_RET((CP_PACK_ROW(d) < 0), ippStsOutOfRangeErr);
+    CP_DECOMPRESS(pPoly->values, d);
+    return ippStsNoErr;
+}
+#endif /* #if defined(MLKEM_OPT_POLYPACK) */

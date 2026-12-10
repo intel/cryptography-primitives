@@ -47,12 +47,6 @@ IPP_OWN_DECL(void, cp_sha3_hashOctString, (Ipp8u * pMD, void* pHashVal, const in
 #if (_IPP32E >= _IPP32E_K0)
 /* Single-buffer SHA3 and SHAKE kernels optimized with AVX512VL: K0+ only */
 
-// Hash message
-#define cp_SHA3_SHAKE256_HashMessage OWNAPI(cp_SHA3_SHAKE256_HashMessage)
-IPP_OWN_DECL(void,
-             cp_SHA3_SHAKE256_HashMessage,
-             (Ipp8u * output, Ipp64u outlen, const Ipp8u* input, Ipp64u inplen))
-
 // Absorb (Update)
 #define cp_SHA3_224_Absorb OWNAPI(cp_SHA3_224_Absorb)
 IPP_OWN_DECL(void, cp_SHA3_224_Absorb, (void* state, const Ipp8u* input, Ipp64u inlen))

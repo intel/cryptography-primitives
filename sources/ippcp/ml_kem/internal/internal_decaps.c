@@ -74,15 +74,41 @@ IPP_OWN_DEFN(IppStatus, cp_MLKEMdecaps_internal, (Ipp8u K[CP_SHARED_SECRET_BYTES
     /* 4: z <- dk[768*k+64 : 768*k+96] */
     const Ipp8u* z = inpDecKey + 768 * k + 64;
 
+#if defined(MLKEM_OPT_DREORDER)
+    /* Decrypt and G first, so that H(ek) (hash check), J (step 7) and the re-encryption's
+     * A^T, y, e1, e2 (step 8) all run in one lane pass, bounded by the 9-block H(ek) and J
+     * chains. The hash check is done after it, before K is written. */
+    Ipp8u hEk[32]; /* H(ek): public */
+#else
     /* Perform decapsulation pre-checks
     Section 7.3, decapsulation input check, step 3 (hash check) */
+#if defined(MLKEM_OPT_KECCAK)
+    /* H(ek) (hash check) and K`` <- J(z||c) (step 7) ride in spare lanes of the A^T
+     * generation for the re-encryption (step 8) */
+    {
+        const cp_mlkemLaneHash lh[2] = {
+            {pPKE_EncKey, (Ipp32u)(384 * k + 32),       NULL,                       0, message,  CP_MLKEM_PAD_SHA3},
+            {          z,                     32, ciphertext, (Ipp32u)ciphertext_size,      K2, CP_MLKEM_PAD_SHAKE},
+        };
+        sts = cp_matrixAGenLanes((Ipp16sPoly*)mlkemCtx->pA,
+                                 pPKE_EncKey + 384 * k,
+                                 matrixATransposed,
+                                 mlkemCtx,
+                                 lh,
+                                 2);
+        if (sts != ippStsNoErr)
+            goto exit;
+    }
+#else
     sts = ippsHashMessage_rmf(pPKE_EncKey, 384 * k + 32, message, ippsHashMethod_SHA3_256());
     if (sts != ippStsNoErr)
         goto exit;
+#endif
     if (!cpIsEquBlock_ct(message, h, 32)) {
         sts = ippStsBadArgErr;
         goto exit;
     }
+#endif /* #if defined(MLKEM_OPT_DREORDER) */
 
     /* 5: m` <- K-PKE.Decrypt(dkPKE, c) */
     decryptSts = cp_KPKE_Decrypt(message, pPKE_DecKey, ciphertext, mlkemCtx);
@@ -99,6 +125,7 @@ IPP_OWN_DEFN(IppStatus, cp_MLKEMdecaps_internal, (Ipp8u K[CP_SHARED_SECRET_BYTES
     if (sts != ippStsNoErr)
         goto exit;
 
+#if !defined(MLKEM_OPT_KECCAK) /* else J(z||c) runs in a lane pass */
     /* 7: K`` <- J(z||c) */
     IppsHashMethod hash_method_struct;
     sts = ippsHashMethodSet_SHAKE256(&hash_method_struct, CP_SHARED_SECRET_BYTES * 8);
@@ -131,6 +158,7 @@ IPP_OWN_DEFN(IppStatus, cp_MLKEMdecaps_internal, (Ipp8u K[CP_SHARED_SECRET_BYTES
     sts = ippsHashFinal_rmf(K2, hash_state);
     if (sts != ippStsNoErr)
         goto exit;
+#endif
 
     /* 8: c` <- K-PKE.Encrypt(ekPKE, m`, r`) */
     Ipp8u* ciphertext1 = cp_mlStorageAllocate(pStorage, ciphertext_size + CP_ML_KEM_ALIGNMENT);
@@ -139,12 +167,32 @@ IPP_OWN_DEFN(IppStatus, cp_MLKEMdecaps_internal, (Ipp8u K[CP_SHARED_SECRET_BYTES
         goto exit;
     }
     ciphertext1 = IPP_ALIGNED_PTR(ciphertext1, CP_ML_KEM_ALIGNMENT);
-    sts         = cp_KPKE_Encrypt(ciphertext1, pPKE_EncKey, message, r_N, mlkemCtx);
+#if defined(MLKEM_OPT_DREORDER)
+    {
+        const cp_mlkemLaneHash lh[2] = {
+            {pPKE_EncKey, (Ipp32u)(384 * k + 32),       NULL,                       0, hEk,  CP_MLKEM_PAD_SHA3},
+            {          z,                     32, ciphertext, (Ipp32u)ciphertext_size,  K2, CP_MLKEM_PAD_SHAKE},
+        };
+        sts = cp_KPKE_Encrypt(ciphertext1, pPKE_EncKey, message, r_N, mlkemCtx, lh, 2);
+        if (sts != ippStsNoErr)
+            goto exit;
+    }
+    if (!cpIsEquBlock_ct(hEk, h, 32)) {
+        sts = ippStsBadArgErr;
+        goto exit;
+    }
+#else
+    sts = cp_KPKE_Encrypt(ciphertext1, pPKE_EncKey, message, r_N, mlkemCtx, NULL, 0);
     if (sts != ippStsNoErr)
         goto exit;
+#endif
 
     /* 9-10: if c != c` then K` <- K`` */
     BNU_CHUNK_T is_equal = cpIsEquBlock_ct(ciphertext, ciphertext1, ciphertext_size);
+    /* is_equal is 0 or all ones; read it through a volatile so the compiler cannot turn the
+     * masked copy into a branch on c == c' */
+    volatile BNU_CHUNK_T is_equal_v = is_equal;
+    is_equal                        = is_equal_v;
     MASKED_COPY_BNU(K, (Ipp8u)is_equal, K1, K2, CP_SHARED_SECRET_BYTES);
 
 exit:

@@ -548,105 +548,11 @@ align IPP_ALIGN_FACTOR
         ret
 ENDFUNC cp_SHA3_SHAKE256_Absorb
 
-;;
-;; void
-;; cp_SHA3_SHAKE256_HashMessage(Ipp8u *output,
-;;                           Ipp64u outlen,
-;;                           const Ipp8u *input,
-;;                           Ipp64u inplen);
-;; Input:
-;;   - output/arg1: pointer to the output buffer for the message digest
-;;   - outlen/arg2: length of the output buffer in bytes
-;;   - input/arg3: pointer to the input message
-;;   - inplen/arg4: length of the input message in bytes
-;;
-;; Output:
-;;   - The function computes the SHAKE256 message digest of the input message and stores it in the output buffer.
-align IPP_ALIGN_FACTOR
-IPPASM cp_SHA3_SHAKE256_HashMessage, PUBLIC
-        USES_GPR NONVOLATILE_REGS_LIN64_GPR NONVOLATILE_REGS_WIN64_GPR
-        USES_XMM_AVX NONVOLATILE_REGS_WIN64_XMM
-        COMP_ABI 4      
-
-        sub     rsp, 32 * 8
-
-        mov     r9d, SHAKE256_RATE      ; Initialize the rate for SHAKE256
-        mov     r11, arg4               ; copy message length to r11
-        xor     r12, r12                ; zero message offset
-        xor     r10, r10
-
-        ; Initialize the state array to zero
-        CALL_IPPASM    keccak_1600_init_state
-
-        ; Process the input message in blocks
-align IPP_ALIGN_FACTOR
-.loop:
-        cmp     r11, r9
-        jb      .loop_done
-
-        ABSORB_BYTES arg3, r12, SHAKE256_RATE
-
-        sub     r11, r9                 ; Subtract the rate from the remaining length
-        add     r12, r9                 ; Adjust the pointer to the next block of the input message
-        CALL_IPPASM    keccak1600_block_64bit  ; Perform the Keccak permutation
-        jmp     .loop
-
-align IPP_ALIGN_FACTOR
-.loop_done:
-        mov             r13, rsp        ; dst pointer
-        add             r12, arg3       ; src pointer
-        ;; r11 is length in bytes already
-        ;; r9 is rate in bytes already
-        lea             r8, [rel SHAKE_MULTI_RATE_PADDING]
-        CALL_IPPASM            keccak_1600_copy_with_padding
-
-        ;; Add padded block to the state
-        ABSORB_BYTES    rsp, 0, SHAKE256_RATE
-        CALL_IPPASM    keccak1600_block_64bit
-
-align IPP_ALIGN_FACTOR
-.continuexof:
-        cmp     arg2, r9
-        jb      .store_last_block
-
-        ; Store the state into the digest buffer
-        STATE_EXTRACT arg1, r10, (SHAKE256_RATE / 8)
-        CALL_IPPASM    keccak1600_block_64bit  ; Perform the Keccak permutation
-
-        sub     arg2, r9                ; Subtract the rate from the remaining length
-        jz      .done                   ; If equal, jump to the done label
-        add     r10, SHAKE256_RATE      ; Adjust the output digest pointer for the next block
-
-        jmp     .continuexof
-
-align IPP_ALIGN_FACTOR
-.store_last_block:
-        ; Store the state for the last block of SHAKE256 in the temporary buffer
-        STATE_EXTRACT rsp, 0, (SHAKE256_RATE / 8)
-
-        ; Copy digest from the buffer to the output buffer byte by byte
-        lea     r13, [arg1 + r10]
-        mov     r12, rsp
-        ;; arg2 is length in bytes
-        CALL_IPPASM    keccak_1600_copy_digest
-
-.done:
-        add     rsp, 32 * 8
-        REST_XMM_AVX
-        REST_GPR
-        ret
-ENDFUNC cp_SHA3_SHAKE256_HashMessage
-
 section .rodata
 
 SHA3_MULTI_RATE_PADDING:
 ;; Multi-rate padding byte (added right after the message)
 ;; 0x06 for SHA3-224, SHA3-256, SHA3-384 and SHA3-512
         DB 0x06
-
-SHAKE_MULTI_RATE_PADDING:
-;; Multi-rate padding byte (added right after the message)
-;; 0x1F for SHAKE128 and SHAKE256
-        DB 0x1F
 
 %endif ; %if (_IPP32E >= _IPP32E_K0)

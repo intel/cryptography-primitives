@@ -42,6 +42,57 @@ IPP_OWN_DEFN(IppStatus, cp_KPKE_KeyGen, (Ipp8u* outEncKey,
     const Ipp8u eta1          = mlkemCtx->params.eta1;
     _cpMLKEMStorage* pStorage = &mlkemCtx->storage;
 
+#if defined(MLKEM_OPT_KECCAK)
+    /* (rho, sigma) <- G(d||k), then A, s and e in one lane pass */
+    Ipp8u rho_sigma_N[65];
+    Ipp8u* pRho     = rho_sigma_N;
+    Ipp8u* pSigma_N = rho_sigma_N + 32;
+
+    CP_ML_ALLOCATE_ALIGNED_POLYVEC(vectorS, k, pStorage)
+    CP_ML_ALLOCATE_ALIGNED_POLYVEC(vectorE, k, pStorage)
+
+    sts = ippsHashMessage_rmf(d_k, 33, rho_sigma_N, ippsHashMethod_SHA3_512());
+    if (sts != ippStsNoErr)
+        goto exit;
+
+    Ipp16sPoly* matrixA = (Ipp16sPoly*)(mlkemCtx->pA);
+
+    /* A, s and e (both NTT) in one lane pass, before t takes the arena (the pass borrows
+     * 1.7 KB of it) */
+    {
+        Ipp16sPoly* prfPoly[2 * CP_ML_KEM_K_MAX];
+        Ipp8u prfEta[2 * CP_ML_KEM_K_MAX];
+        nttTransformFlag prfNtt[2 * CP_ML_KEM_K_MAX];
+        for (Ipp8u i = 0; i < k; i++) {
+            prfPoly[i]     = &vectorS[i];
+            prfPoly[k + i] = &vectorE[i];
+            prfEta[i] = prfEta[k + i] = eta1;
+            prfNtt[i] = prfNtt[k + i] = nttTransform;
+        }
+        sts = cp_matrixAPolyVecGenLanes(matrixA,
+                                        pRho,
+                                        matrixAOrigin,
+                                        prfPoly,
+                                        prfEta,
+                                        prfNtt,
+                                        2 * k,
+                                        pSigma_N,
+                                        0,
+                                        mlkemCtx,
+                                        NULL,
+                                        0);
+        if (sts != ippStsNoErr)
+            goto exit;
+    }
+    /* sigma is on the stack from here: allocation failures go to exit to wipe it */
+    IppPoly* t =
+        (IppPoly*)cp_mlStorageAllocate(pStorage, (Ipp32s)(k * sizeof(IppPoly) + CP_ML_ALIGNMENT));
+    if (t == NULL) {
+        sts = ippStsMemAllocErr;
+        goto exit;
+    }
+    t = IPP_ALIGNED_PTR(t, CP_ML_ALIGNMENT);
+#else
     /* Allocate memory for temporary objects */
     CP_ML_ALLOCATE_ALIGNED_POLYVEC(vectorS, k, pStorage)
     CP_ML_ALLOCATE_ALIGNED_POLYVEC(vectorE, k, pStorage)
@@ -64,28 +115,50 @@ IPP_OWN_DEFN(IppStatus, cp_KPKE_KeyGen, (Ipp8u* outEncKey,
     Ipp8u rho_j_i[34];
     CopyBlock(pRho, rho_j_i, 32);
     Ipp16sPoly* matrixA = (Ipp16sPoly*)(mlkemCtx->pA); // vectors accessing pointer
-    cp_matrixAGen(matrixA, rho_j_i, matrixAOrigin, mlkemCtx);
+
+    sts = cp_matrixAGen(matrixA, rho_j_i, matrixAOrigin, mlkemCtx);
+    if (sts != ippStsNoErr)
+        goto exit;
+#endif
 
     /* Generate vector s and write to output */
-    cp_polyVecGen(vectorS, pSigma_N, &N, eta1, mlkemCtx, nttTransform);
+#if !defined(MLKEM_OPT_KECCAK)
+    sts = cp_polyVecGen(vectorS, pSigma_N, &N, eta1, mlkemCtx, nttTransform);
+    if (sts != ippStsNoErr)
+        goto exit;
+#endif
     for (Ipp8u i = 0; i < k; i++) {
         sts = cp_byteEncode(outDecKey + i * 384, 12, &vectorS[i]);
         if (sts != ippStsNoErr)
             goto exit;
     }
 
+#if !defined(MLKEM_OPT_KECCAK)
     /* Generate vector e */
-    cp_polyVecGen(vectorE, pSigma_N, &N, eta1, mlkemCtx, nttTransform);
+    sts = cp_polyVecGen(vectorE, pSigma_N, &N, eta1, mlkemCtx, nttTransform);
+    if (sts != ippStsNoErr)
+        goto exit;
+#endif
 
     /* t` = A` * s` + e` */
-    CP_ML_ALLOCATE_ALIGNED_POLY(tmpPoly, pStorage)
+    IppPoly* tmpPoly =
+        (IppPoly*)cp_mlStorageAllocate(pStorage, (Ipp32s)(sizeof(IppPoly) + CP_ML_ALIGNMENT));
+    if (tmpPoly == NULL) {
+        sts = ippStsMemAllocErr;
+        goto exit;
+    }
+    tmpPoly = IPP_ALIGNED_PTR(tmpPoly, CP_ML_ALIGNMENT);
     for (Ipp8u i = 0; i < k; i++) {
+#if defined(MLKEM_OPT_MATVEC) /* A in [0, q), s Barrett-reduced: see cp_basemulAcc */
+        cp_basemulAcc(&t[i], CP_MATRIX_A_GET_I_J(matrixA, i, 0), vectorS, k);
+#else
         cp_multiplyNTT(CP_MATRIX_A_GET_I_J(matrixA, i, 0), &vectorS[0], &t[i]);
 
         for (Ipp8u j = 1; j < k; j++) {
             cp_multiplyNTT(CP_MATRIX_A_GET_I_J(matrixA, i, j), &vectorS[j], tmpPoly);
             cp_polyAdd(tmpPoly, &t[i], &t[i]);
         }
+#endif
         cp_vecToMont(&t[i]);
         cp_polyAdd(&vectorE[i], &t[i], &t[i]);
     }

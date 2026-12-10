@@ -94,10 +94,26 @@ IPP_OWN_DEFN(IppStatus, cp_MLKEMencaps_internal, (Ipp8u K[CP_SHARED_SECRET_BYTES
     const Ipp32s ekByteSize     = 384 * k + 32;
     const Ipp32s ek_pkeByteSize = ekByteSize;
 
+#if defined(MLKEM_OPT_KECCAK)
+    /* H(ek) rides in a spare lane of the A^T generation for K-PKE.Encrypt (steps 3-8) */
+    {
+        const cp_mlkemLaneHash hEk = { inpEncKey, (Ipp32u)ek_pkeByteSize, NULL, 0,
+                                       r_N,       CP_MLKEM_PAD_SHA3 };
+        sts                        = cp_matrixAGenLanes((Ipp16sPoly*)mlkemCtx->pA,
+                                 inpEncKey + 384 * k,
+                                 matrixATransposed,
+                                 mlkemCtx,
+                                 &hEk,
+                                 1);
+        if (sts != ippStsNoErr)
+            goto exit;
+    }
+#else
     /* H(ek) */
     sts = ippsHashMessage_rmf(inpEncKey, ek_pkeByteSize, r_N, ippsHashMethod_SHA3_256());
     if (sts != ippStsNoErr)
         goto exit;
+#endif
     /* m||H(ek) */
     CopyBlock(m, concatData, CP_RAND_DATA_BYTES);
     CopyBlock(r_N, concatData + 32, 32);
@@ -110,7 +126,7 @@ IPP_OWN_DEFN(IppStatus, cp_MLKEMencaps_internal, (Ipp8u K[CP_SHARED_SECRET_BYTES
     CopyBlock(concatData + CP_SHARED_SECRET_BYTES, r_N, 32);
 
     /* c <- K-PKE.Encrypt(ek, m, r) */
-    sts = cp_KPKE_Encrypt(ciphertext, inpEncKey, m, r_N, mlkemCtx);
+    sts = cp_KPKE_Encrypt(ciphertext, inpEncKey, m, r_N, mlkemCtx, NULL, 0);
 
 exit:
     /* Clear the copy of the secret */
