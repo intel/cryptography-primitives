@@ -94,7 +94,8 @@ __ALIGN64 static const Ipp8u dataD[] = {
     0x57, 0xb7, 0x66, 0x3c, 0x5b, 0x6a, 0x30, 0x9b, 0x81, 0xee, 0xdc, 0x9d, 0xcb, 0x2c, 0x17, 0xa7,
     0xc3, 0x31, 0xcd, 0x3e, 0x05, 0x52, 0x8e, 0x26, 0x27, 0x2a, 0x7b, 0x56, 0xf3, 0xee, 0x27, 0x76
 };
-__ALIGN64 static const Ipp8u dataE[] = { 0x01, 0x00, 0x01 };
+/* The exponent is loaded as whole 32-bit words, so it is zero-padded to one */
+__ALIGN64 static const Ipp8u dataE[] = { 0x01, 0x00, 0x01, 0x00 };
 
 
 static const unsigned int pubExpBitSize  = 17;
@@ -106,6 +107,8 @@ static const unsigned int modulusBitSize = 2048;
 #define IPPCP_PRIV_EXP_WORD_SIZE (IPPCP_BITSIZE_2_WORDSIZE(privExpBitSize))
 #define IPPCP_PUB_EXP_WORD_SIZE  (IPPCP_BITSIZE_2_WORDSIZE(pubExpBitSize))
 #define IPPCP_MODULUS_WORD_SIZE  (IPPCP_BITSIZE_2_WORDSIZE(modulusBitSize))
+/* Longest OAEP message for this key and SHA-256: k - 2*hLen - 2 bytes */
+#define IPPCP_MAX_MSG_BYTE_LEN (sizeof(dataN) - 2 * (IPP_SHA256_DIGEST_BITSIZE / 8) - 2)
 
 IPPFUN(fips_test_status,
        fips_selftest_ippsRSAEncryptDecrypt_OAEP_rmf_get_size_keys,
@@ -428,7 +431,7 @@ IPPFUN(fips_test_status,
 #endif
 
     /* Buffer for the deciphered text */
-    Ipp8u OutPtxt[IPPCP_MSG_BYTE_LEN];
+    Ipp8u OutPtxt[IPPCP_MAX_MSG_BYTE_LEN];
     Ipp8u* pOutPtxt = OutPtxt;
 
     Ipp8u* pLocKeysBuffer = pKeysBuffer;

@@ -13,6 +13,7 @@ This is a list of notable changes to Intel® Cryptography Primitives Library, in
 ### Fixes
 - Fixed `ippsMontSet` for a modulus whose most significant 32-bit word is 1 (bit length 32\*k+1, for example 3073 bits). The context dropped that word, so `ippsMontGet`, `ippsMontForm`, `ippsMontMul` and `ippsMontExp` used a wrong modulus. `ippsMontSet` also now sets a modulus passed with leading zero words.
 - Fixed the CPU checks in the single-CPU multi-buffer libraries (built with `MERGED_BLD` off): `mbx_is_crypto_mb_applicable()` and `mbx_get_algo_info()` now describe the library's own code path. Before, the `l9` library reported the `k1` algorithms as available on CPUs with Intel® AVX-512, and the `k1` library crashed with an illegal instruction in these functions on CPUs without Intel® AVX-512.
+- Fixed out-of-bounds memory accesses in the RSA FIPS self-tests. The RSA-PSS, RSA PKCS #1 v1.5 and RSA-OAEP self-tests read their 3-byte public exponents as a 32-bit word, and the RSA-OAEP decryption self-test passed a plaintext buffer smaller than the longest message `ippsRSADecrypt_OAEP_rmf` writes.
 
 ## Intel(R) Cryptography Primitives Library 2.4.0
 
