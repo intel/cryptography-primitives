@@ -58,7 +58,7 @@ IPP_OWN_DEFN (cpSize, cpToOctStr_BNU, (Ipp8u* pStr,
     FIX_BNU(pA, nsA);
     {
         cpSize bnuBitSize = BITSIZE_BNU(pA, nsA);
-        if (bnuBitSize <= strLen * BYTESIZE) {
+        if (BITS2WORD8_SIZE(bnuBitSize) <= strLen) {
             int cnvLen    = 0;
             BNU_CHUNK_T x = pA[nsA - 1];
 

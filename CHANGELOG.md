@@ -6,6 +6,7 @@ This is a list of notable changes to Intel® Cryptography Primitives Library, in
 
 ### New features and changes
 - Reduced the peak stack use of ML-DSA key generation, signing and verification on CPUs with Intel® AVX2 and above. The 4-way sampling work buffers now use the scratch buffer provided by the caller, so `ippsMLDSA_KeyGenBufferGetSize`, `ippsMLDSA_VerifyBufferGetSize` and `ippsMLDSA_Verify_Mu_BufferGetSize` (and `ippsMLDSA_SignBufferGetSize` for ML-DSA-44) return larger sizes there.
+- Added upper size limits: `nBits` ≤ `IPP_MAX_32S - 31` in `ippsPRNGen`, `ippsPRNGenRDRAND` and `ippsTRNGenRDSEED`; `nMaxBits` ≤ `BN_MAXBITSIZE` in `ippsPrimeGetSize` and `ippsPrimeInit`; `bitSizeP` < `BN_MAXBITSIZE` in `ippsDLPGetSize` and `ippsDLPInit`.
 
 ### Performance
 - Optimized ML-KEM for Intel® AVX-512, Intel® AVX2 and Intel® SSE4.2: matrix generation, noise sampling and hashing run in parallel Keccak lanes (8 with AVX-512, 4 with AVX2); NTT, polynomial multiplication, packing, compression and sampling use vector code; matrix-vector products are reduced once per coefficient. Outputs are unchanged.

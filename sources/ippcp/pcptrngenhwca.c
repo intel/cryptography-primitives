@@ -105,6 +105,7 @@ static int cpSeedHW_buffer(Ipp32u* pRand, int bufLen)
 //    ippStsNullPtrErr           NULL == pRand
 //
 //    ippStsLengthErr            1 > nBits
+//                               nBits > IPP_MAX_32S - 31
 //
 //    ippStsNotSupportedModeErr  unsupported rdseed instruction
 //
@@ -123,7 +124,7 @@ IPPFUN(IppStatus, ippsTRNGenRDSEED, (Ipp32u * pRand, int nBits, void* pCtx))
     IPP_BAD_PTR1_RET(pRand);
 
     /* test sizes */
-    IPP_BADARG_RET(nBits < 1, ippStsLengthErr);
+    IPP_BADARG_RET(nBits < 1 || nBits > IPP_MAX_32S - 31, ippStsLengthErr);
 
     IPP_UNREFERENCED_PARAMETER(pCtx);
 

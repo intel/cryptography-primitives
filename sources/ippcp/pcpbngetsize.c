@@ -45,7 +45,7 @@
 //    pSize   pointer BigNum ctx size
 //
 *F*/
-IPPFUN(IppStatus, ippsBigNumGetSize, (int length, cpSize* pCtxSize))
+IPPFUN(IppStatus, ippsBigNumGetSize, (int length, int* pCtxSize))
 {
     IPP_BAD_PTR1_RET(pCtxSize);
     IPP_BADARG_RET(length < 1 || length > BITS2WORD32_SIZE(BN_MAXBITSIZE), ippStsLengthErr);

@@ -184,13 +184,14 @@ segment .text align=IPP_ALIGN_FACTOR
 ;******************************************************************************
 %define pOut2       rdi
 %define pInp2       rsi
-%define lenB        rdx      ; length in bytes (edx as passed)
+%define lenB        rdx      ; length in bytes (int, sign-extended at entry)
 %define pRKey2      rcx
 
 align IPP_ALIGN_FACTOR
 IPPASM cpSMS4_ECB_ni_512_bulk,PUBLIC
     USES_GPR rsi,rdi,rdx,rcx
     COMP_ABI 4
+    movsxd lenB, edx
 
     ; block-aligned length -> r8 = bytes to process, also the return value base
     mov   r8, lenB
@@ -392,6 +393,7 @@ align IPP_ALIGN_FACTOR
 IPPASM cpSMS4_CTR_ni_512_bulk,PUBLIC
     USES_GPR rsi,rdi,rdx,rcx,r8,r9
     COMP_ABI 6
+    movsxd lenC, edx
 
     ; block-aligned length -> r10 = bytes to process, also the return value
     mov   r10, lenC
@@ -576,6 +578,7 @@ align IPP_ALIGN_FACTOR
 IPPASM cpSMS4_CBC_dec_ni_512_bulk,PUBLIC
     USES_GPR rsi,rdi,rdx,rcx,r8
     COMP_ABI 5
+    movsxd lenBc, edx
 
     ; block-aligned length -> r10 = bytes to process, also the return value
     mov   r10, lenBc
@@ -756,6 +759,7 @@ align IPP_ALIGN_FACTOR
 IPPASM cpSMS4_CFB_dec_ni_512_bulk,PUBLIC
     USES_GPR rsi,rdi,rdx,rcx,r8,r9
     COMP_ABI 6
+    movsxd lenF, edx
 
     ; block-aligned length -> r10 = bytes to process, also the return value
     mov   r10, lenF

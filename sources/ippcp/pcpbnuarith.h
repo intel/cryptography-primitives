@@ -150,7 +150,7 @@ IPPCP_INLINE BNU_CHUNK_T cpSqr_BNU(BNU_CHUNK_T* pR,
 //    pA    source BigNum
 //    pB    source BigNum
 //    pQ    quotient BigNum
-//    pnsQ  pointer to max size of Q
+//    pnsQ  pointer to length of Q (can be NULL)
 //    nsA   size of A
 //    nsB   size of B
 //
@@ -159,8 +159,10 @@ IPPCP_INLINE BNU_CHUNK_T cpSqr_BNU(BNU_CHUNK_T* pR,
 IPPCP_INLINE cpSize
 cpDiv_BNU(BNU_CHUNK_T* pQ, cpSize* pnsQ, BNU_CHUNK_T* pA, cpSize nsA, BNU_CHUNK_T* pB, cpSize nsB)
 {
-    int nsR = cpDiv_BNU32((Ipp32u*)pQ,
-                          pnsQ,
+    /* cpDiv_BNU32 writes the quotient length as int */
+    int nsQ32 = 0;
+    int nsR   = cpDiv_BNU32((Ipp32u*)pQ,
+                          &nsQ32,
                           (Ipp32u*)pA,
                           nsA * (Ipp32s)(sizeof(BNU_CHUNK_T) / sizeof(Ipp32u)),
                           (Ipp32u*)pB,
@@ -169,11 +171,13 @@ cpDiv_BNU(BNU_CHUNK_T* pQ, cpSize* pnsQ, BNU_CHUNK_T* pA, cpSize nsA, BNU_CHUNK_
     if (nsR & 1)
         ((Ipp32u*)pA)[nsR] = 0;
     nsR = INTERNAL_BNU_LENGTH(nsR);
-    if (pQ) {
-        if (*pnsQ & 1)
-            ((Ipp32u*)pQ)[*pnsQ] = 0;
-        *pnsQ = INTERNAL_BNU_LENGTH(*pnsQ);
-    }
+    if (pQ && (nsQ32 & 1))
+        ((Ipp32u*)pQ)[nsQ32] = 0;
+    if (pnsQ)
+        *pnsQ = INTERNAL_BNU_LENGTH(nsQ32);
+#else
+    if (pnsQ)
+        *pnsQ = nsQ32;
 #endif
     return nsR;
 }

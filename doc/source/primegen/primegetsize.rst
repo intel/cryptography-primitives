@@ -58,7 +58,7 @@ Return Values
    * -     ippStsNullPtrErr   
      -  Indicates an error condition if any of the specified pointers is NULL.
    * -     ippStsLengthErr   
-     -  Indicates an error condition if nMaxBits is less than 1.
+     -  Indicates an error condition if nMaxBits is less than 1 or greater than BN_MAXBITSIZE.
 
 
 

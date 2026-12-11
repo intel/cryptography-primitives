@@ -31,7 +31,6 @@
 ;%assign _USE_C_cpSub_BNU_  ON
 ;%assign _USE_C_cpInc_BNU_  ON
 ;%assign _USE_C_cpAddMulDgt_BNU_  ON
-;%assign _USE_C_cpSubMulDgt_BNU_  ON
 %assign _USE_C_cpMulAdc_BNU_school_  ON
 %assign _USE_C_cpSqrAdc_BNU_school_  ON
 %assign _USE_C_cpMontRedAdc_BNU_     ON

@@ -59,7 +59,7 @@ Return Values
    * - ippStsNullPtrErr   
      - Indicates an error condition if any of the specified pointers is NULL.
    * - ippStsSizeErr   
-     - Indicates an error condition if peBits≤ reBits.
+     - Indicates an error condition if peBits ≤ reBits or peBits ≥ BN_MAXBITSIZE.
 
 
 .. rubric:: Related Information

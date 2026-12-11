@@ -36,6 +36,7 @@
 // Returns:                   Reason:
 //    ippStsNullPtrErr           NULL == pSize
 //    ippStsLengthErr            1 > nMaxBits
+//                               nMaxBits > BN_MAXBITSIZE
 //    ippStsNoErr                no error
 //
 // Parameters:
@@ -45,7 +46,7 @@
 IPPFUN(IppStatus, ippsPrimeGetSize, (int nMaxBits, int* pSize))
 {
     IPP_BAD_PTR1_RET(pSize);
-    IPP_BADARG_RET(nMaxBits < 1, ippStsLengthErr);
+    IPP_BADARG_RET(nMaxBits < 1 || nMaxBits > BN_MAXBITSIZE, ippStsLengthErr);
 
     {
         cpSize len = BITS_BNU_CHUNK(nMaxBits);

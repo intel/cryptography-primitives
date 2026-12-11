@@ -42,6 +42,7 @@
 //    ippStsNullPtrErr           NULL == pRand
 //
 //    ippStsLengthErr            1 > nBits
+//                               nBits > IPP_MAX_32S - 31
 //
 //    ippStsNotSupportedModeErr  unsupported rdrand instruction
 //
@@ -60,7 +61,7 @@ IPPFUN(IppStatus, ippsPRNGenRDRAND, (Ipp32u * pRand, int nBits, void* pCtx))
     IPP_BAD_PTR1_RET(pRand);
 
     /* test sizes */
-    IPP_BADARG_RET(nBits < 1, ippStsLengthErr);
+    IPP_BADARG_RET(nBits < 1 || nBits > IPP_MAX_32S - 31, ippStsLengthErr);
 
     IPP_UNREFERENCED_PARAMETER(pCtx);
 

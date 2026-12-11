@@ -54,7 +54,7 @@ IPP_OWN_DEFN(cpSize, cpToOctStr_BNU32, (Ipp8u* pStr,
     FIX_BNU32(pBNU, bnuSize);
     {
         int bnuBitSize = BITSIZE_BNU32(pBNU, bnuSize);
-        if (bnuBitSize <= strLen * BYTESIZE) {
+        if (BITS2WORD8_SIZE(bnuBitSize) <= strLen) {
             Ipp32u x = pBNU[bnuSize - 1];
 
             ZEXPAND_BNU(pStr, 0, strLen);

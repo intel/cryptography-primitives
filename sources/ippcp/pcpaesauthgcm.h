@@ -205,14 +205,10 @@ IPP_OWN_DECL(void, AesGcmDec_vaes, (Ipp8u* pDst, const Ipp8u* pSrc, int len, Ipp
 #define AesGcmPrecompute_table2K OWNAPI(AesGcmPrecompute_table2K)
 IPP_OWN_DECL(void, AesGcmPrecompute_table2K, (Ipp8u * pPrecomputeData, const Ipp8u* pHKey))
 
-/* #define AesGcmMulGcm_table2K OWNAPI(AesGcmMulGcm_table2K) */
-/*    IPP_OWN_DECL (void, AesGcmMulGcm_table2K, (Ipp8u* pGhash, const Ipp8u* pHkey, const void* pParam)) */
 /* clang-format off */
 #define AesGcmMulGcm_table2K_ct OWNAPI(AesGcmMulGcm_table2K_ct)
    IPP_OWN_DECL (void, AesGcmMulGcm_table2K_ct, (Ipp8u* pGhash, const Ipp8u* pHkey, const void* pParam))
 
-/* #define AesGcmAuth_table2K OWNAPI(AesGcmAuth_table2K) */
-/*    IPP_OWN_DECL (void, AesGcmAuth_table2K, (Ipp8u* pGhash, const Ipp8u* pSrc, int len, const Ipp8u* pHkey, const void* pParam)) */
 #define AesGcmAuth_table2K_ct OWNAPI(AesGcmAuth_table2K_ct)
    IPP_OWN_DECL (void, AesGcmAuth_table2K_ct, (Ipp8u* pGhash, const Ipp8u* pSrc, int len, const Ipp8u* pHkey, const void* pParam))
 

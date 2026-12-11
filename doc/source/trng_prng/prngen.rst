@@ -62,7 +62,7 @@ Return Values
    * -     ippStsContextMatchErr   
      -  Indicates an error condition if the context parameter does not match the operation.
    * -     ippStsLengthErr   
-     -  Indicates an error condition if nBits is less than 1.
+     -  Indicates an error condition if nBits is less than 1 or greater than IPP_MAX_32S - 31.
 
 
 

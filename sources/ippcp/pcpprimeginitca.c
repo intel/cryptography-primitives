@@ -36,6 +36,7 @@
 // Returns:                   Reason:
 //    ippStsNullPtrErr           NULL == pCtx
 //    ippStsLengthErr            1 > nMaxBits
+//                               nMaxBits > BN_MAXBITSIZE
 //    ippStsNoErr                no error
 //
 // Parameters:
@@ -45,7 +46,7 @@
 IPPFUN(IppStatus, ippsPrimeInit, (int nMaxBits, IppsPrimeState* pCtx))
 {
     IPP_BAD_PTR1_RET(pCtx);
-    IPP_BADARG_RET(nMaxBits < 1, ippStsLengthErr);
+    IPP_BADARG_RET(nMaxBits < 1 || nMaxBits > BN_MAXBITSIZE, ippStsLengthErr);
 
     {
         Ipp8u* ptr = (Ipp8u*)pCtx;

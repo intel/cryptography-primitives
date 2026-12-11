@@ -43,6 +43,7 @@
 //    ippStsSizeErr              MIN_DLP_BITSIZE  > feBitSize
 //                               MIN_DLP_BITSIZER > ordBitSize
 //                               ordBitSize >= feBitSize
+//                               feBitSize >= BN_MAXBITSIZE
 //
 //    ippStsNoErr                no errors
 //
@@ -61,6 +62,8 @@ IPPFUN(IppStatus, ippsDLPInit, (int feBitSize, int ordBitSize, IppsDLPState* pDL
     IPP_BADARG_RET(MIN_DLP_BITSIZE > feBitSize, ippStsSizeErr);
     IPP_BADARG_RET(MIN_DLP_BITSIZER > ordBitSize, ippStsSizeErr);
     IPP_BADARG_RET(ordBitSize >= feBitSize, ippStsSizeErr);
+    /* the BigNum list holds feBitSize + 1 bits, so feBitSize < BN_MAXBITSIZE */
+    IPP_BADARG_RET(feBitSize >= BN_MAXBITSIZE, ippStsSizeErr);
 
     DLP_SET_ID(pDL);
     DLP_FLAG(pDL)      = 0;

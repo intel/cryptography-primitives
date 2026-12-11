@@ -239,7 +239,7 @@ IPP_OWN_DECL(cpSize, cpNTZ_BNU, (BNU_CHUNK_T x))
 
 /* logical shift left/right */
 #define cpLSR_BNU OWNAPI(cpLSR_BNU)
-IPP_OWN_DECL(int, cpLSR_BNU, (BNU_CHUNK_T * pR, const BNU_CHUNK_T* pA, cpSize nsA, cpSize nBits))
+IPP_OWN_DECL(cpSize, cpLSR_BNU, (BNU_CHUNK_T * pR, const BNU_CHUNK_T* pA, cpSize nsA, cpSize nBits))
 
 /* most significant BNU bit */
 #define cpMSBit_BNU OWNAPI(cpMSBit_BNU)
@@ -247,8 +247,10 @@ IPP_OWN_DECL(int, cpMSBit_BNU, (const BNU_CHUNK_T* pA, cpSize nsA))
 
 /* BNU <-> hex-string conversion */
 #define cpToOctStr_BNU OWNAPI(cpToOctStr_BNU)
-IPP_OWN_DECL(int, cpToOctStr_BNU, (Ipp8u * pStr, cpSize strLen, const BNU_CHUNK_T* pA, cpSize nsA))
+IPP_OWN_DECL(cpSize,
+             cpToOctStr_BNU,
+             (Ipp8u * pStr, cpSize strLen, const BNU_CHUNK_T* pA, cpSize nsA))
 #define cpFromOctStr_BNU OWNAPI(cpFromOctStr_BNU)
-IPP_OWN_DECL(int, cpFromOctStr_BNU, (BNU_CHUNK_T * pA, const Ipp8u* pStr, cpSize strLen))
+IPP_OWN_DECL(cpSize, cpFromOctStr_BNU, (BNU_CHUNK_T * pA, const Ipp8u* pStr, cpSize strLen))
 
 #endif /* _PCP_BNUMISC_H */

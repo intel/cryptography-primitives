@@ -72,7 +72,7 @@ Return Values
    * -     ippStsErr
      -  Indicates an error condition if the random bit sequence can't be generated.
    * -     ippStsLengthErr
-     -  Indicates an error condition if nBits is less than 1.
+     -  Indicates an error condition if nBits is less than 1 or greater than IPP_MAX_32S - 31.
    * -     ippStsNotSupportedModeErr
      -  Indicates an error condition if the RDRAND instruction is not available on the target processor.
 

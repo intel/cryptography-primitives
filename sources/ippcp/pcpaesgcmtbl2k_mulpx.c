@@ -23,7 +23,7 @@
 //     "fast" stuff
 //
 //  Contents:
-//      AesGcmMulGcm_table2K()
+//      AesGcmMulGcm_table2K_ct()
 //
 */
 
@@ -71,70 +71,6 @@ IPPCP_INLINE Ipp16u getAesGcmConst_table_ct(int idx)
 #undef TBL_SLOTS_REP_READ
 }
 
-#if 0
-void AesGcmMulGcm_table2K(Ipp8u* pGhash, const Ipp8u* pPrecomputeData, const void* pParam)
-{
-    __ALIGN16 Ipp8u t5[BLOCK_SIZE];
-    __ALIGN16 Ipp8u t4[BLOCK_SIZE];
-    __ALIGN16 Ipp8u t3[BLOCK_SIZE];
-    __ALIGN16 Ipp8u t2[BLOCK_SIZE];
-
-    int nw;
-    Ipp32u a;
-
-    IPP_UNREFERENCED_PARAMETER(pParam);
-
-#if 0
-    XorBlock16(t5, t5, t5);
-    XorBlock16(t4, t4, t4);
-    XorBlock16(t3, t3, t3);
-    XorBlock16(t2, t2, t2);
-#endif
-    PadBlock(0, t5, sizeof(t5));
-    PadBlock(0, t4, sizeof(t4));
-    PadBlock(0, t3, sizeof(t3));
-    PadBlock(0, t2, sizeof(t2));
-
-    for(nw=0; nw<4; nw++) {
-        Ipp32u hashdw = ((Ipp32u*)pGhash)[nw];
-
-        a = hashdw & 0xf0f0f0f0;
-        XorBlock16(t5, pPrecomputeData+1024+EBYTE(a,1)+256*nw, t5);
-        XorBlock16(t4, pPrecomputeData+1024+EBYTE(a,0)+256*nw, t4);
-        XorBlock16(t3, pPrecomputeData+1024+EBYTE(a,3)+256*nw, t3);
-        XorBlock16(t2, pPrecomputeData+1024+EBYTE(a,2)+256*nw, t2);
-
-        a = (hashdw<<4) & 0xf0f0f0f0;
-        XorBlock16(t5, pPrecomputeData+EBYTE(a,1)+256*nw, t5);
-        XorBlock16(t4, pPrecomputeData+EBYTE(a,0)+256*nw, t4);
-        XorBlock16(t3, pPrecomputeData+EBYTE(a,3)+256*nw, t3);
-        XorBlock16(t2, pPrecomputeData+EBYTE(a,2)+256*nw, t2);
-   }
-
-    XorBlock(t2+1, t3, t2+1, BLOCK_SIZE-1);
-    XorBlock(t5+1, t2, t5+1, BLOCK_SIZE-1);
-    XorBlock(t4+1, t5, t4+1, BLOCK_SIZE-1);
-
-    nw = t3[BLOCK_SIZE-1];
-    //a = (Ipp32u)AesGcmConst_table[nw];
-    a = (Ipp32u)getAesGcmConst_table_ct(nw);
-    a <<= 8;
-    nw = t2[BLOCK_SIZE-1];
-    //a ^= (Ipp32u)AesGcmConst_table[nw];
-    a ^= (Ipp32u)getAesGcmConst_table_ct(nw);
-    a <<= 8;
-    nw = t5[BLOCK_SIZE-1];
-    //a ^= (Ipp32u)AesGcmConst_table[nw];
-    a ^= (Ipp32u)getAesGcmConst_table_ct(nw);
-
-    XorBlock(t4, &a, t4, sizeof(Ipp32u));
-    CopyBlock16(t4, pGhash);
-}
-#endif
-
-/*
-// CTE version of AesGcmMulGcm_table2K()
-*/
 #if (_IPP_ARCH == _IPP_ARCH_EM64T)
 IPPCP_INLINE void MaskedXorBlock16(const Ipp8u* pSrc1,
                                    const Ipp8u* pSrc2,

@@ -52,11 +52,11 @@
       (_IPP32E >= _IPP32E_E9) || (_IPP32E == _IPP32E_N8))
 /* clang-format off */
 IPP_OWN_DEFN(int, cpDiv_BNU32, (Ipp32u* pQ,
-                                cpSize* sizeQ,
+                                int* sizeQ,
                                 Ipp32u* pX,
-                                cpSize sizeX,
+                                int sizeX,
                                 Ipp32u* pY,
-                                cpSize sizeY))
+                                int sizeY))
 /* clang-format on */
 {
     FIX_BNU32(pY, sizeY);

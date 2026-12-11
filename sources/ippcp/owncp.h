@@ -46,7 +46,10 @@
 #pragma warning(disable : 4324)                     // structures padding warning
 #endif
 
-/* ippCP length */
+/* Length type for BigNum lengths, small byte counts and loop indexes.
+// It is int on all targets, not a size_t analog.
+// Use Ipp64u or size_t for values that can exceed INT_MAX.
+*/
 typedef int cpSize;
 
 /*

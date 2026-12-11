@@ -43,6 +43,7 @@
 //    ippStsContextMatchErr      illegal pCtx->idCtx
 //
 //    ippStsLengthErr            1 > nBits
+//                               nBits > IPP_MAX_32S - 31
 //
 //    ippStsNoErr                no error
 //
@@ -61,7 +62,7 @@ IPPFUN(IppStatus, ippsPRNGen, (Ipp32u * pRand, int nBits, void* pCtx))
     IPP_BADARG_RET(!RAND_VALID_ID(pCtxCtx), ippStsContextMatchErr);
 
     /* test sizes */
-    IPP_BADARG_RET(nBits < 1, ippStsLengthErr);
+    IPP_BADARG_RET(nBits < 1 || nBits > IPP_MAX_32S - 31, ippStsLengthErr);
 
     {
         cpSize rndSize = BITS2WORD32_SIZE(nBits);

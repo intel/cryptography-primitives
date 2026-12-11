@@ -22,8 +22,6 @@
 ;     Content:
 ;        cpMulDgt_BNU()
 ;        cpAddMulDgt_BNU()
-;        cpSubMulDgt_BNU()
-;        cpAddMulDgt_BNU()
 ;
 ;
 
