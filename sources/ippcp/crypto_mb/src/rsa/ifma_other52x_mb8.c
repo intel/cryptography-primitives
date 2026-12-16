@@ -2206,8 +2206,6 @@ static __mmask8 left_gt_right_mb8(__m512i left_hi,
     return k1;
 }
 
-__m512i tz;
-
 /* sub multiplied_by_digit
 // maskk8 reports whether addition performed inside
 */
@@ -2222,12 +2220,9 @@ static __mmask8 ifma_sub_muldig52x_mb8(__m512i* pRes, const __m512i* pM, int nsM
     __mmask8 k1;
 
     int n;
-
     /* multiply dig*pM[] and sub from pRes[] */
     for (n = 0; n < nsM; n++) {
         prodLO = _mm512_madd52lo_epu64(prodHI, dig, pM[n]);
-        // Nasty performance hack for 2 FMA SKUs
-        prodLO = _mm512_add_epi64(prodLO, tz);
         prodHI = _mm512_madd52hi_epu64(_mm512_setzero_si512(), dig, pM[n]);
 
         T = _mm512_sub_epi64(pRes[n], prodLO);
@@ -2337,7 +2332,6 @@ void ifma_mreduce52x_mb8(int64u pX[][8], int nsX, int64u pM[][8], int nsM)
     __m512i* pMtop = (__m512i*)(pM[nsM - 1]); /* top of M */
     __m512i normBits =
         _mm512_sub_epi64(_mm512_lzcnt_epi64(pMtop[0]), _mm512_set1_epi64(64 - DIGIT_SIZE));
-    tz = _mm512_setzero_si512();
     /* normalize both divisor and shift dividentr */
     lshift52x_mb8(pM, pM, nsM, normBits);
     /* expand and shift X */
