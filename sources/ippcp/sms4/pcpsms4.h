@@ -275,6 +275,17 @@ IPP_OWN_DECL(int, cpSMS4_CFB_dec_ni_512_bulk, (Ipp8u* pOut,
                                                const Ipp32u* pRKey,
                                                Ipp8u* pIV))
 /* clang-format on */
+/* CFB decryption with segments shorter than a block (cfbBlkSize 1..15). Unlike the
+   bulk kernels above it processes all len bytes and only reads pIV. */
+#define cpSMS4_CFB_dec_ni_512_subblock OWNAPI(cpSMS4_CFB_dec_ni_512_subblock)
+/* clang-format off */
+IPP_OWN_DECL(void, cpSMS4_CFB_dec_ni_512_subblock, (Ipp8u* pOut,
+                                                    const Ipp8u* pInp,
+                                                    int len,
+                                                    int cfbBlkSize,
+                                                    const Ipp32u* pRKey,
+                                                    const Ipp8u* pIV))
+/* clang-format on */
 
 #endif /* (_IPP32E>=_IPP32E_D1) */
 

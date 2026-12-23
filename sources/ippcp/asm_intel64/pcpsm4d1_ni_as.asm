@@ -26,6 +26,7 @@
 ;               cpSMS4_CTR_ni_512_bulk
 ;               cpSMS4_CBC_dec_ni_512_bulk
 ;               cpSMS4_CFB_dec_ni_512_bulk
+;               cpSMS4_CFB_dec_ni_512_subblock
 ;
 
 %include "asmdefs.inc"
@@ -118,6 +119,15 @@ db 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0
 db 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0
 db 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0
 db 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0
+
+; CFB with segments shorter than a block: the lane number in every byte of each
+; 128-bit lane. Scaled by the segment size it gives the gather indexes.
+align 64
+cfbs_lane_512:
+db 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+db 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+db 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
+db 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3
 
 segment .text align=IPP_ALIGN_FACTOR
 
@@ -734,10 +744,10 @@ ENDFUNC cpSMS4_CBC_dec_ni_512_bulk
 ;*   XOR with the ciphertext happens AFTER the cipher. Decrypts are independent
 ;*   (feedback is ciphertext-only), so the x16 vsm4rnds4 core runs unchanged.
 ;*
-;*   pRKey must be the ENCRYPT (forward) round keys. cfbBlkSize MUST be 16; other
-;*   sub-block CFB widths are serial and stay on the GFNI/scalar path (the caller
-;*   never routes them here). Full coverage of any block-multiple length; returns
-;*   block-aligned bytes and writes the last ciphertext block to pIV.
+;*   pRKey must be the ENCRYPT (forward) round keys. cfbBlkSize MUST be 16; shorter
+;*   segments go to cpSMS4_CFB_dec_ni_512_subblock. Full coverage of any
+;*   block-multiple length; returns block-aligned bytes and writes the last
+;*   ciphertext block to pIV.
 ;******************************************************************************
 %define pOutF   rdi
 %define pInpF   rsi
@@ -906,5 +916,247 @@ IPPASM cpSMS4_CFB_dec_ni_512_bulk,PUBLIC
     REST_GPR
     ret
 ENDFUNC cpSMS4_CFB_dec_ni_512_bulk
+
+;******************************************************************************
+;* void cpSMS4_CFB_dec_ni_512_subblock(Ipp8u* pOut, const Ipp8u* pInp, int len,
+;*                                     int cfbBlkSize, const Ipp32u* pRKey,
+;*                                     const Ipp8u* pIV)
+;*   SM4 CFB-decrypt for segments shorter than a block (1 <= s = cfbBlkSize <= 15):
+;*       P[j] = C[j] ^ MSB_s(E(I[j])),  I[j] = bytes [j*s, j*s+16) of IV || C
+;*   The ciphertext is known up front, so every cipher input can be read straight
+;*   from IV || C and the decrypts are independent, as with 16-byte segments.
+;*
+;*   One zmm holds 4 segments. Their inputs I[j..j+3] span 3*s+16 <= 61 bytes, so
+;*   one 64-byte window starting at I[j] holds them all, and one vpermb gathers
+;*   them into the 4 lanes, already in cipher-input byte order. After the rounds
+;*   a second vpermb packs the first s keystream bytes of each lane into 4*s
+;*   contiguous bytes, which are XORed with the ciphertext and stored masked.
+;*   A group is 16 segments (4 zmm, x16 interleave); the last group uses only as
+;*   many zmm as it needs.
+;*
+;*   pRKey must be the ENCRYPT (forward) round keys. Processes all len bytes (len
+;*   is a multiple of cfbBlkSize); pIV is only read. In-place (pOut == pInp) works:
+;*   a group does all its loads before its stores, and the 16 bytes of IV || C
+;*   just before the group, which the previous group may have overwritten, are
+;*   carried in xmm29. Every load is masked to IV[0..16) and pInp[0..len).
+;******************************************************************************
+%define pOutS   rdi
+%define pInpS   rsi
+%define remS    r10      ; bytes left
+%define remcS   rax      ; min(bytes left, 240): keeps every bzhi count below 256
+%define s4S     r12      ; 4*s  = bytes of one zmm (4 segments)
+%define s8S     r13      ; 8*s
+%define s12S    r14      ; 12*s
+%define s16S    r11      ; 16*s = bytes of one group
+%define winS    r15      ; all ones if s >= 4 (windows 1..3 are loaded), else 0
+%define onesS   rbx      ; all ones, the bzhi source
+%define m4sS    rdx      ; low 4*s bits set: the bytes of one packed zmm
+; rcx = s, then scratch; r8 = pRKey and r9 = pIV until the setup is done.
+; zmm0..3 = data, zmm4 = window 0, zmm5 = ciphertext, zmm16..23 = keys,
+; zmm24..27 = gather indexes of zmm 0..3, zmm28 = pack index, xmm29 = carry.
+
+; window of zmm 1..3. %1 = dst zmm, %2 = its gather index, %3 = its byte offset
+; (s4S, s8S or s12S). With s >= 4 the window starts at or after the group start
+; and is read from pInp. With s <= 3 it is window 0: the mask is empty and the
+; gather index holds the offset.
+%macro CFBS_WINDOW 3
+    lea    rcx, [remcS + 16]
+    sub    rcx, %3                     ; window bytes that lie in the input
+    bzhi   rcx, onesS, rcx
+    and    rcx, winS
+    kmovq  k2, rcx
+    vmovdqa64 %1, zmm4
+    vmovdqu8  %1{k2}, [pInpS + %3 - 16]
+    vpermb    %1, %2, %1
+%endmacro
+
+; packed bytes of zmm k that lie in the input. %1 = dst k reg, %2 = byte offset
+; of zmm k (s4S, s8S, s12S, or 0 for zmm 0).
+%macro CFBS_OUTMASK 2
+    mov    rcx, remcS
+  %ifnidn %2, 0
+    sub    rcx, %2
+  %endif
+    bzhi   rcx, onesS, rcx
+    and    rcx, m4sS
+    kmovq  %1, rcx
+%endmacro
+
+; %1 = data zmm (cipher output), %2 = its byte mask, %3 = its byte offset (or 0)
+%macro CFBS_STORE 3
+    vpermb    %1, zmm28, %1            ; first s keystream bytes of each lane, packed
+    vmovdqu8  zmm5{%2}{z}, [pInpS + %3]
+    vpxorq    %1, %1, zmm5             ; P = C ^ keystream
+    vmovdqu8  [pOutS + %3]{%2}, %1
+%endmacro
+
+; one group of up to 16 segments at pInpS. %1 = zmm count (1..4), %2 = 1 if
+; another group follows (then load its carry before any store).
+%macro CFBS_GROUP 2
+    mov    remcS, 240
+    cmp    remS, remcS
+    cmovb  remcS, remS
+
+    ; window 0 = carry | input bytes 0..47 (bytes 0..15 of the load are masked off)
+    bzhi   rcx, onesS, remcS
+    shl    rcx, 16
+    kmovq  k1, rcx
+    vmovdqa64 xmm4, xmm29
+    vmovdqu8  zmm4{k1}, [pInpS - 16]
+  %if %1 > 1
+    CFBS_WINDOW zmm1, zmm25, s4S
+  %endif
+  %if %1 > 2
+    CFBS_WINDOW zmm2, zmm26, s8S
+  %endif
+  %if %1 > 3
+    CFBS_WINDOW zmm3, zmm27, s12S
+  %endif
+    vpermb    zmm0, zmm24, zmm4
+  %if %2
+    vmovdqu8  xmm29, [pInpS + s16S - 16]
+  %endif
+
+    CFBS_OUTMASK k3, 0
+  %if %1 > 1
+    CFBS_OUTMASK k4, s4S
+  %endif
+  %if %1 > 2
+    CFBS_OUTMASK k5, s8S
+  %endif
+  %if %1 > 3
+    CFBS_OUTMASK k6, s12S
+  %endif
+
+  %if %1 == 1
+    SM4_ROUNDS zmm0
+  %elif %1 == 2
+    SM4_ROUNDS zmm0, zmm1
+  %elif %1 == 3
+    SM4_ROUNDS zmm0, zmm1, zmm2
+  %else
+    SM4_ROUNDS zmm0, zmm1, zmm2, zmm3
+  %endif
+
+    CFBS_STORE zmm0, k3, 0
+  %if %1 > 1
+    CFBS_STORE zmm1, k4, s4S
+  %endif
+  %if %1 > 2
+    CFBS_STORE zmm2, k5, s8S
+  %endif
+  %if %1 > 3
+    CFBS_STORE zmm3, k6, s12S
+  %endif
+%endmacro
+
+align IPP_ALIGN_FACTOR
+IPPASM cpSMS4_CFB_dec_ni_512_subblock,PUBLIC
+    USES_GPR rbx,rsi,rdi,r12,r13,r14,r15
+    COMP_ABI 6
+    movsxd remS, edx
+    test   remS, remS
+    jle    .cfbs_done
+    mov    ecx, ecx                    ; s = cfbBlkSize (int, 1..15)
+
+    SM4_KEYS_BCAST r8                  ; ENCRYPT keys -> zmm16..zmm23
+    vmovdqu8  xmm29, [r9]              ; carry := IV
+
+    lea    s4S, [rcx*4]
+    lea    s8S, [rcx*8]
+    lea    s12S, [s4S + s8S]
+    mov    s16S, rcx
+    shl    s16S, 4
+    mov    onesS, -1
+    xor    winS, winS
+    cmp    rcx, 4
+    cmovae winS, onesS
+    bzhi   m4sS, onesS, s4S
+
+    ; gather index of zmm 0: lane*s + in_shufb byte, so the gather also does the
+    ; cipher-input byte swap. zmm 1..3 add k*4*s when s <= 3 (they use window 0).
+    vpbroadcastw zmm30, ecx
+    vpmullw   zmm31, zmm30, [rel cfbs_lane_512] ; lane*s in every byte (< 256)
+    vpaddb    zmm24, zmm31, [rel in_shufb_512]
+    andn   r8, winS, s4S
+    vpbroadcastb zmm30, r8d
+    vpaddb    zmm25, zmm24, zmm30
+    andn   r8, winS, s8S
+    vpbroadcastb zmm30, r8d
+    vpaddb    zmm26, zmm24, zmm30
+    andn   r8, winS, s12S
+    vpbroadcastb zmm30, r8d
+    vpaddb    zmm27, zmm24, zmm30
+
+    ; pack index: lane*16 + out_shufb byte for the first s bytes of each lane, in
+    ; order, so the pack also undoes the cipher-output byte order
+    bzhi   r8, onesS, rcx
+    mov    r9, 0x0001000100010001
+    imul   r8, r9                      ; low s bits of every 16-bit group
+    kmovq  k1, r8
+    vmovdqa64 zmm30, [rel cfbs_lane_512]
+    vpsllw    zmm30, zmm30, 4          ; lane*16 in every byte
+    vpaddb    zmm30, zmm30, [rel out_shufb_512]
+    vpcompressb zmm28{k1}{z}, zmm30
+
+.cfbs_loop16:
+    cmp    remS, s16S
+    jbe    .cfbs_last
+    CFBS_GROUP 4, 1
+    add    pInpS, s16S
+    add    pOutS, s16S
+    sub    remS, s16S
+    jmp    .cfbs_loop16
+
+.cfbs_last:                            ; 1..16 segments left
+    cmp    remS, s4S
+    jbe    .cfbs_last1
+    cmp    remS, s8S
+    jbe    .cfbs_last2
+    cmp    remS, s12S
+    jbe    .cfbs_last3
+    CFBS_GROUP 4, 0
+    jmp    .cfbs_zero
+.cfbs_last3:
+    CFBS_GROUP 3, 0
+    jmp    .cfbs_zero
+.cfbs_last2:
+    CFBS_GROUP 2, 0
+    jmp    .cfbs_zero
+.cfbs_last1:
+    CFBS_GROUP 1, 0
+
+.cfbs_zero:
+    ; zeroize keys (zmm16..23) and keystream/plaintext (zmm0..3). The other regs
+    ; hold public data (ciphertext, IV, indexes); they are cleared as well, so
+    ; every kernel here leaves the same state behind.
+    vpxorq zmm0, zmm0, zmm0
+    vpxorq zmm1, zmm1, zmm1
+    vpxorq zmm2, zmm2, zmm2
+    vpxorq zmm3, zmm3, zmm3
+    vpxorq zmm4, zmm4, zmm4
+    vpxorq zmm5, zmm5, zmm5
+    vpxorq zmm16, zmm16, zmm16
+    vpxorq zmm17, zmm17, zmm17
+    vpxorq zmm18, zmm18, zmm18
+    vpxorq zmm19, zmm19, zmm19
+    vpxorq zmm20, zmm20, zmm20
+    vpxorq zmm21, zmm21, zmm21
+    vpxorq zmm22, zmm22, zmm22
+    vpxorq zmm23, zmm23, zmm23
+    vpxorq zmm24, zmm24, zmm24
+    vpxorq zmm25, zmm25, zmm25
+    vpxorq zmm26, zmm26, zmm26
+    vpxorq zmm27, zmm27, zmm27
+    vpxorq zmm28, zmm28, zmm28
+    vpxorq zmm29, zmm29, zmm29
+    vpxorq zmm30, zmm30, zmm30
+    vpxorq zmm31, zmm31, zmm31
+
+.cfbs_done:
+    vzeroupper
+    REST_GPR
+    ret
+ENDFUNC cpSMS4_CFB_dec_ni_512_subblock
 
 %endif ;; _IPP32E >= _IPP32E_D1

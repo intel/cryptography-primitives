@@ -136,10 +136,9 @@ IPPFUN(IppStatus, ippsSMS4DecryptCFB, (const Ipp8u* pSrc,
 
 /* do decryption */
 #if (_IPP32E >= _IPP32E_D1)
-    /* The d1 index is selected only when APX_FEATURES holds, which now names SM4 and
-       512-bit AVX10.2, so no runtime feature test is needed. The cfbBlkSize test stays:
-       it is a parameter, not a feature, and sub-block widths are serial by nature.
-       No compiler guard either - the kernel is nasm, so it links the same everywhere. */
+    /* The d1 index is selected only when APX_FEATURES holds, which names SM4 and 512-bit
+       AVX10.2, so no runtime feature test is needed. No compiler guard either - the
+       kernels are nasm, so they link the same everywhere. */
     if (cfbBlkSize == MBS_SMS4) {
 
         __ALIGN16 Ipp8u IV[MBS_SMS4];
@@ -155,7 +154,9 @@ IPPFUN(IppStatus, ippsSMS4DecryptCFB, (const Ipp8u* pSrc,
             cpDecryptSMS4_cfb(IV, pSrc, pDst, len / cfbBlkSize, cfbBlkSize, pCtx); /* tail */
         }
     } else {
-        cpDecryptSMS4_cfb(pIV, pSrc, pDst, len / cfbBlkSize, cfbBlkSize, pCtx);
+        /* Segments shorter than a block decrypt in parallel too: the cipher input of each
+           segment is the 16 bytes of IV || ciphertext just before it. */
+        cpSMS4_CFB_dec_ni_512_subblock(pDst, pSrc, len, cfbBlkSize, SMS4_RK(pCtx), pIV);
     }
 #else
 #if (_IPP32E >= _IPP32E_K1)
