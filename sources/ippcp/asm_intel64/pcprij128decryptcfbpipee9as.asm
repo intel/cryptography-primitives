@@ -93,7 +93,7 @@ segment .text align=IPP_ALIGN_FACTOR
 
 ;
 ; With cfbSize < 16, the 16-byte loads from the staging buffer at
-; [rsp+1*16] also pick up leftover stack bytes past the copied input.
+; [r12+1*16] also pick up leftover stack bytes past the copied input.
 ; They never reach the output, so this is harmless today.
 ; Zero the buffer first if a change ever lets them through.
 ;
@@ -105,10 +105,11 @@ segment .text align=IPP_ALIGN_FACTOR
 ;;
 align IPP_ALIGN_FACTOR
 IPPASM DecryptCFB_RIJ128pipe_AES_NI,PUBLIC
-%assign LOCAL_FRAME (1+4+4)*16
-        USES_GPR rsi,rdi,r13,r14,r15
+%assign LOCAL_FRAME (1+4+4)*16 + 48   ; + room to align the staging buffer (LOCAL_PTR_ALIGN64)
+        USES_GPR rsi,rdi,r13,r14,r15,r12
         USES_XMM xmm6,xmm7
         COMP_ABI 7
+        LOCAL_PTR_ALIGN64 r12           ; r12 = staging buffer, fixed position in its cache line
 ;; rdi:        pInpBlk:  DWORD,    ; input  blocks address
 ;; rsi:        pOutBlk:  DWORD,    ; output blocks address
 ;; rdx:        nr:           DWORD,    ; number of rounds
@@ -122,7 +123,7 @@ IPPASM DecryptCFB_RIJ128pipe_AES_NI,PUBLIC
 
    mov      rax, [rsp+ARG_7]           ; IV address
    movdqu   xmm4, oword [rax]       ; get IV
-   movdqa   oword [rsp+0*16], xmm4 ; into the stack
+   movdqa   oword [r12+0*16], xmm4 ; into the stack
 
    mov      r13, rdi
    mov      r14, rsi
@@ -139,15 +140,15 @@ IPPASM DecryptCFB_RIJ128pipe_AES_NI,PUBLIC
 ;;
    lea      r10, [r9*BLKS_PER_LOOP]
 .blks_loop:
-   COPY_32U {rsp+16}, r13, r10, r11d   ; move 4 input blocks to stack
+   COPY_32U {r12+16}, r13, r10, r11d   ; move 4 input blocks to stack
 
    movdqa   xmm4, oword [r15]
 
    lea      r10, [r9+r9*2]
-   movdqa   xmm0, oword [rsp]      ; get encoded blocks
-   movdqu   xmm1, oword [rsp+r9]
-   movdqu   xmm2, oword [rsp+r9*2]
-   movdqu   xmm3, oword [rsp+r10]
+   movdqa   xmm0, oword [r12]      ; get encoded blocks
+   movdqu   xmm1, oword [r12+r9]
+   movdqu   xmm2, oword [r12+r9*2]
+   movdqu   xmm3, oword [r12+r10]
 
    mov      r10, r15                   ; set pointer to the key material
 
@@ -177,26 +178,26 @@ IPPASM DecryptCFB_RIJ128pipe_AES_NI,PUBLIC
    aesenclast  xmm3, xmm4
 
    lea         r10, [r9+r9*2]          ; get src blocks from the stack
-   movdqa      xmm4, oword [rsp+16]
-   movdqu      xmm5, oword [rsp+16+r9]
-   movdqu      xmm6, oword [rsp+16+r9*2]
-   movdqu      xmm7, oword [rsp+16+r10]
+   movdqa      xmm4, oword [r12+16]
+   movdqu      xmm5, oword [r12+16+r9]
+   movdqu      xmm6, oword [r12+16+r9*2]
+   movdqu      xmm7, oword [r12+16+r10]
 
    pxor        xmm0, xmm4              ; xor src
-   movdqa      oword [rsp+5*16],xmm0;and store into the stack
+   movdqa      oword [r12+5*16],xmm0;and store into the stack
    pxor        xmm1, xmm5
-   movdqu      oword [rsp+5*16+r9], xmm1
+   movdqu      oword [r12+5*16+r9], xmm1
    pxor        xmm2, xmm6
-   movdqu      oword [rsp+5*16+r9*2], xmm2
+   movdqu      oword [r12+5*16+r9*2], xmm2
    pxor        xmm3, xmm7
-   movdqu      oword [rsp+5*16+r10], xmm3
+   movdqu      oword [r12+5*16+r10], xmm3
 
    lea         r10, [r9*BLKS_PER_LOOP]
-  ;COPY_8U     r14, {rsp+5*16}, r10    ; move 4 blocks to output
-   COPY_32U    r14, {rsp+5*16}, r10, r11d ; move 4 blocks to output
+  ;COPY_8U     r14, {r12+5*16}, r10    ; move 4 blocks to output
+   COPY_32U    r14, {r12+5*16}, r10, r11d ; move 4 blocks to output
 
-   movdqu      xmm0, oword [rsp+r10]; update IV
-   movdqu      oword [rsp], xmm0
+   movdqu      xmm0, oword [r12+r10]; update IV
+   movdqu      oword [r12], xmm0
 
    add         r13, r10
    add         r14, r10
@@ -215,7 +216,7 @@ IPPASM DecryptCFB_RIJ128pipe_AES_NI,PUBLIC
    cmp      r8, 2
    cmovl    r10, r9
    cmovg    r10, r11
-   COPY_8U  {rsp+16}, r13, r10, al     ; move recent input blocks to stack
+   COPY_8U  {r12+16}, r13, r10, al     ; move recent input blocks to stack
 
    ; get actual address of key material: pRKeys += (nr-9) * SC
    lea      rax,[rdx*4]
@@ -223,7 +224,7 @@ IPPASM DecryptCFB_RIJ128pipe_AES_NI,PUBLIC
 
    xor      r11, r11                   ; index
 .single_blk_loop:
-   movdqu   xmm0, oword [rsp+r11]   ; get encoded block
+   movdqu   xmm0, oword [r12+r11]   ; get encoded block
 
    pxor     xmm0, oword [r15]      ; whitening
 
@@ -249,15 +250,15 @@ IPPASM DecryptCFB_RIJ128pipe_AES_NI,PUBLIC
    aesenc     xmm0, oword [rax+8*4*SC]
    aesenclast xmm0, oword [rax+9*4*SC]
 
-   movdqu   xmm1, oword [rsp+r11+16]   ; get input block from the stack
+   movdqu   xmm1, oword [r12+r11+16]   ; get input block from the stack
    pxor     xmm0, xmm1                    ; xor src
-   movdqu   oword [rsp+5*16+r11], xmm0 ; and save output
+   movdqu   oword [r12+5*16+r11], xmm0 ; and save output
 
    add      r11, r9
    dec      r8
    jnz      .single_blk_loop
 
-   COPY_8U  r14, {rsp+5*16}, r10, al     ; copy rest output from the stack
+   COPY_8U  r14, {r12+5*16}, r10, al     ; copy rest output from the stack
 
 .quit:
    REST_XMM
@@ -267,10 +268,11 @@ ENDFUNC DecryptCFB_RIJ128pipe_AES_NI
 
 align IPP_ALIGN_FACTOR
 IPPASM DecryptCFB32_RIJ128pipe_AES_NI,PUBLIC
-%assign LOCAL_FRAME (1+4+4)*16
-        USES_GPR rsi,rdi,r13,r14,r15
+%assign LOCAL_FRAME (1+4+4)*16 + 48   ; + room to align the staging buffer (LOCAL_PTR_ALIGN64)
+        USES_GPR rsi,rdi,r13,r14,r15,r12
         USES_XMM xmm6,xmm7
         COMP_ABI 7
+        LOCAL_PTR_ALIGN64 r12           ; r12 = staging buffer, fixed position in its cache line
 ;; rdi:        pInpBlk:  DWORD,    ; input  blocks address
 ;; rsi:        pOutBlk:  DWORD,    ; output blocks address
 ;; rdx:        nr:           DWORD,    ; number of rounds
@@ -284,7 +286,7 @@ IPPASM DecryptCFB32_RIJ128pipe_AES_NI,PUBLIC
 
    mov      rax, [rsp+ARG_7]           ; IV address
    movdqu   xmm4, oword [rax]       ; get IV
-   movdqa   oword [rsp+0*16], xmm4 ; into the stack
+   movdqa   oword [r12+0*16], xmm4 ; into the stack
 
    mov      r13, rdi
    mov      r14, rsi
@@ -301,15 +303,15 @@ IPPASM DecryptCFB32_RIJ128pipe_AES_NI,PUBLIC
 ;;
    lea      r10, [r9*BLKS_PER_LOOP]
 .blks_loop:
-   COPY_128U {rsp+16}, r13, r10, xmm0  ; move 4 input blocks to stack
+   COPY_128U {r12+16}, r13, r10, xmm0  ; move 4 input blocks to stack
 
    movdqa   xmm4, oword [r15]
 
    lea      r10, [r9+r9*2]
-   movdqa   xmm0, oword [rsp]      ; get encoded blocks
-   movdqu   xmm1, oword [rsp+r9]
-   movdqu   xmm2, oword [rsp+r9*2]
-   movdqu   xmm3, oword [rsp+r10]
+   movdqa   xmm0, oword [r12]      ; get encoded blocks
+   movdqu   xmm1, oword [r12+r9]
+   movdqu   xmm2, oword [r12+r9*2]
+   movdqu   xmm3, oword [r12+r10]
 
    mov      r10, r15                   ; set pointer to the key material
 
@@ -339,25 +341,25 @@ IPPASM DecryptCFB32_RIJ128pipe_AES_NI,PUBLIC
    aesenclast  xmm3, xmm4
 
    lea         r10, [r9+r9*2]          ; get src blocks from the stack
-   movdqa      xmm4, oword [rsp+16]
-   movdqu      xmm5, oword [rsp+16+r9]
-   movdqu      xmm6, oword [rsp+16+r9*2]
-   movdqu      xmm7, oword [rsp+16+r10]
+   movdqa      xmm4, oword [r12+16]
+   movdqu      xmm5, oword [r12+16+r9]
+   movdqu      xmm6, oword [r12+16+r9*2]
+   movdqu      xmm7, oword [r12+16+r10]
 
    pxor        xmm0, xmm4              ; xor src
-   movdqa      oword [rsp+5*16],xmm0;and store into the stack
+   movdqa      oword [r12+5*16],xmm0;and store into the stack
    pxor        xmm1, xmm5
-   movdqu      oword [rsp+5*16+r9], xmm1
+   movdqu      oword [r12+5*16+r9], xmm1
    pxor        xmm2, xmm6
-   movdqu      oword [rsp+5*16+r9*2], xmm2
+   movdqu      oword [r12+5*16+r9*2], xmm2
    pxor        xmm3, xmm7
-   movdqu      oword [rsp+5*16+r10], xmm3
+   movdqu      oword [r12+5*16+r10], xmm3
 
    lea         r10, [r9*BLKS_PER_LOOP]
-   COPY_128U   r14, {rsp+5*16}, r10, xmm0 ; move 4 blocks to output
+   COPY_128U   r14, {r12+5*16}, r10, xmm0 ; move 4 blocks to output
 
-   movdqu      xmm0, oword [rsp+r10]   ; update IV
-   movdqu      oword [rsp], xmm0
+   movdqu      xmm0, oword [r12+r10]   ; update IV
+   movdqu      oword [r12], xmm0
 
    add         r13, r10
    add         r14, r10
@@ -376,7 +378,7 @@ IPPASM DecryptCFB32_RIJ128pipe_AES_NI,PUBLIC
    cmp      r8, 2
    cmovl    r10, r9
    cmovg    r10, r11
-   COPY_32U {rsp+16}, r13, r10, eax    ; move recent input blocks to stack
+   COPY_32U {r12+16}, r13, r10, eax    ; move recent input blocks to stack
 
    ; get actual address of key material: pRKeys += (nr-9) * SC
    lea      rax,[rdx*4]
@@ -384,7 +386,7 @@ IPPASM DecryptCFB32_RIJ128pipe_AES_NI,PUBLIC
 
    xor      r11, r11                   ; index
 .single_blk_loop:
-   movdqu   xmm0, oword [rsp+r11]   ; get encoded block
+   movdqu   xmm0, oword [r12+r11]   ; get encoded block
 
    pxor     xmm0, oword [r15]      ; whitening
 
@@ -410,15 +412,15 @@ IPPASM DecryptCFB32_RIJ128pipe_AES_NI,PUBLIC
    aesenc     xmm0, oword [rax+8*4*SC]
    aesenclast xmm0, oword [rax+9*4*SC]
 
-   movdqu   xmm1, oword [rsp+r11+16]   ; get input block from the stack
+   movdqu   xmm1, oword [r12+r11+16]   ; get input block from the stack
    pxor     xmm0, xmm1                    ; xor src
-   movdqu   oword [rsp+5*16+r11], xmm0 ; and save output
+   movdqu   oword [r12+5*16+r11], xmm0 ; and save output
 
    add      r11, r9
    dec      r8
    jnz      .single_blk_loop
 
-   COPY_32U r14, {rsp+5*16}, r10, eax    ; copy rest output from the stack
+   COPY_32U r14, {r12+5*16}, r10, eax    ; copy rest output from the stack
 
 .quit:
    REST_XMM

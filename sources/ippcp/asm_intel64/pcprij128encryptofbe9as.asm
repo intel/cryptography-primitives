@@ -68,10 +68,11 @@ segment .text align=IPP_ALIGN_FACTOR
 ;;
 align IPP_ALIGN_FACTOR
 IPPASM EncryptOFB_RIJ128_AES_NI,PUBLIC
-%assign LOCAL_FRAME (1+1+4+4)*16
-        USES_GPR rsi,rdi,r12,r15
+%assign LOCAL_FRAME (1+1+4+4)*16 + 48   ; + room to align the staging buffer (LOCAL_PTR_ALIGN64)
+        USES_GPR rsi,rdi,r12,r15,r13
         USES_XMM
         COMP_ABI 7
+        LOCAL_PTR_ALIGN64 r13           ; r13 = staging buffer, fixed position in its cache line
 ;; rdi:        pInpBlk:  DWORD,    ; input  blocks address
 ;; rsi:        pOutBlk:  DWORD,    ; output blocks address
 ;; rdx:        nr:           DWORD,    ; number of rounds
@@ -83,14 +84,14 @@ IPPASM EncryptOFB_RIJ128_AES_NI,PUBLIC
 %xdefine SC  (4)
 %assign BLKS_PER_LOOP  (4)
 
-%xdefine tmpInp    [rsp]
-%xdefine tmpOut    [rsp+16*1]
-%xdefine locDst    [rsp+16*2]
-%xdefine locSrc    [rsp+16*6]
+%xdefine tmpInp    [r13]
+%xdefine tmpOut    [r13+16*1]
+%xdefine locDst    [r13+16*2]
+%xdefine locSrc    [r13+16*6]
 
    mov      rax, [rsp+ARG_7]           ; IV address
    movdqu   xmm0, oword [rax]       ; get IV
-   movdqa   oword [rsp+0*16], xmm0 ; into the stack
+   movdqa   oword [r13+0*16], xmm0 ; into the stack
 
    movsxd   r8, r8d                    ; length of stream
    movsxd   r9, r9d                    ; cfb blk size
@@ -110,7 +111,7 @@ align IPP_ALIGN_FACTOR
 .blks_loop:
    cmp      r8, r10
    cmovl    r10, r8
-   COPY_8U {rsp+6*16}, rdi, r10, r11b  ; move 1-4 input blocks to stack
+   COPY_8U {r13+6*16}, rdi, r10, r11b  ; move 1-4 input blocks to stack
 
    mov      r12, r10                   ; copy length to be processed
    xor      r11, r11                   ; index
@@ -140,20 +141,20 @@ align IPP_ALIGN_FACTOR
    aesenc     xmm0, oword [rax+7*4*SC]
    aesenc     xmm0, oword [rax+8*4*SC]
    aesenclast xmm0, oword [rax+9*4*SC]
-   movdqa     oword [rsp+1*16], xmm0      ; save chipher output
+   movdqa     oword [r13+1*16], xmm0      ; save chipher output
 
-   movdqu      xmm1, oword [rsp+6*16+r11] ; get src blocks from the stack
+   movdqu      xmm1, oword [r13+6*16+r11] ; get src blocks from the stack
    pxor        xmm1, xmm0                    ; xor src
-   movdqu      oword [rsp+2*16+r11],xmm1  ;and store into the stack
+   movdqu      oword [r13+2*16+r11],xmm1  ;and store into the stack
 
-   movdqu      xmm0, oword [rsp+r9]       ; update cipher input (IV)
-   movdqa      oword [rsp], xmm0
+   movdqu      xmm0, oword [r13+r9]       ; update cipher input (IV)
+   movdqa      oword [r13], xmm0
 
    add         r11, r9                       ; advance index
    sub         r12, r9                       ; decrease length
    jg          .single_blk
 
-   COPY_8U     rsi, {rsp+2*16}, r10, r11b    ; move 1-4 blocks to output
+   COPY_8U     rsi, {r13+2*16}, r10, r11b    ; move 1-4 blocks to output
 
    add         rdi, r10
    add         rsi, r10
@@ -161,7 +162,7 @@ align IPP_ALIGN_FACTOR
    jg          .blks_loop
 
    mov      rax, [rsp+ARG_7]           ; IV address
-   movdqa   xmm0, oword [rsp]       ; update IV before return
+   movdqa   xmm0, oword [r13]       ; update IV before return
    movdqu   oword [rax], xmm0
 
    REST_XMM

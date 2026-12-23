@@ -92,7 +92,7 @@ segment .text align=IPP_ALIGN_FACTOR
 
 ;
 ; With cfbSize < 16, the 16-byte loads from the staging buffer at
-; [rsp+5*16] also pick up leftover stack bytes past the copied input.
+; [r13+5*16] also pick up leftover stack bytes past the copied input.
 ; They never reach the output or the next IV, so this is harmless today.
 ; Zero the buffer first if a change ever lets them through.
 ;
@@ -104,10 +104,11 @@ segment .text align=IPP_ALIGN_FACTOR
 ;;
 align IPP_ALIGN_FACTOR
 IPPASM EncryptCFB_RIJ128_AES_NI,PUBLIC
-%assign LOCAL_FRAME (1+4+4)*16
-        USES_GPR rsi,rdi,r12,r15
+%assign LOCAL_FRAME (1+4+4)*16 + 48   ; + room to align the staging buffer (LOCAL_PTR_ALIGN64)
+        USES_GPR rsi,rdi,r12,r15,r13
         USES_XMM
         COMP_ABI 7
+        LOCAL_PTR_ALIGN64 r13           ; r13 = staging buffer, fixed position in its cache line
 ;; rdi:        pInpBlk:  DWORD,    ; input  blocks address
 ;; rsi:        pOutBlk:  DWORD,    ; output blocks address
 ;; rdx:        nr:           DWORD,    ; number of rounds
@@ -121,7 +122,7 @@ IPPASM EncryptCFB_RIJ128_AES_NI,PUBLIC
 
    mov      rax, [rsp+ARG_7]           ; IV address
    movdqu   xmm4, oword [rax]       ; get IV
-   movdqa   oword [rsp+0*16], xmm4 ; into the stack
+   movdqa   oword [r13+0*16], xmm4 ; into the stack
 
    movsxd   r8, r8d                    ; length of stream
    movsxd   r9, r9d                    ; cfb blk size
@@ -139,12 +140,12 @@ IPPASM EncryptCFB_RIJ128_AES_NI,PUBLIC
 .blks_loop:
    cmp      r8, r10
    cmovl    r10, r8
-   COPY_8U {rsp+5*16}, rdi, r10, r11b  ; move 1-4 input blocks to stack
+   COPY_8U {r13+5*16}, rdi, r10, r11b  ; move 1-4 input blocks to stack
 
    mov      r12, r10                   ; copy length to be processed
    xor      r11, r11                   ; index
 .single_blk:
-   movdqu   xmm0, oword [rsp+r11]  ; get processing blocks
+   movdqu   xmm0, oword [r13+r11]  ; get processing blocks
 
    pxor     xmm0, oword [r15]      ; whitening
 
@@ -170,18 +171,18 @@ IPPASM EncryptCFB_RIJ128_AES_NI,PUBLIC
    aesenc     xmm0, oword [rax+8*4*SC]
    aesenclast xmm0, oword [rax+9*4*SC]
 
-   movdqu      xmm1, oword [rsp+5*16+r11] ; get src blocks from the stack
+   movdqu      xmm1, oword [r13+5*16+r11] ; get src blocks from the stack
    pxor        xmm0, xmm1                    ; xor src
-   movdqu      oword [rsp+1*16+r11],xmm0  ;and store into the stack
+   movdqu      oword [r13+1*16+r11],xmm0  ;and store into the stack
 
    add         r11, r9                       ; advance index
    sub         r12, r9                       ; decrease length
    jg          .single_blk
 
-   COPY_8U     rsi, {rsp+1*16}, r10, r11b    ; move 1-4 blocks to output
+   COPY_8U     rsi, {r13+1*16}, r10, r11b    ; move 1-4 blocks to output
 
-   movdqu      xmm0, oword [rsp+r10]; update IV
-   movdqa      oword [rsp], xmm0
+   movdqu      xmm0, oword [r13+r10]; update IV
+   movdqa      oword [r13], xmm0
 
    add         rdi, r10
    add         rsi, r10
@@ -195,10 +196,11 @@ ENDFUNC EncryptCFB_RIJ128_AES_NI
 
 align IPP_ALIGN_FACTOR
 IPPASM EncryptCFB32_RIJ128_AES_NI,PUBLIC
-%assign LOCAL_FRAME (1+4+4)*16
-        USES_GPR rsi,rdi,r12,r15
+%assign LOCAL_FRAME (1+4+4)*16 + 48   ; + room to align the staging buffer (LOCAL_PTR_ALIGN64)
+        USES_GPR rsi,rdi,r12,r15,r13
         USES_XMM
         COMP_ABI 7
+        LOCAL_PTR_ALIGN64 r13           ; r13 = staging buffer, fixed position in its cache line
 ;; rdi:        pInpBlk:  DWORD,    ; input  blocks address
 ;; rsi:        pOutBlk:  DWORD,    ; output blocks address
 ;; rdx:        nr:           DWORD,    ; number of rounds
@@ -212,7 +214,7 @@ IPPASM EncryptCFB32_RIJ128_AES_NI,PUBLIC
 
    mov      rax, [rsp+ARG_7]           ; IV address
    movdqu   xmm4, oword [rax]       ; get IV
-   movdqa   oword [rsp+0*16], xmm4 ; into the stack
+   movdqa   oword [r13+0*16], xmm4 ; into the stack
 
    movsxd   r8, r8d                    ; length of stream
    movsxd   r9, r9d                    ; cfb blk size
@@ -230,12 +232,12 @@ IPPASM EncryptCFB32_RIJ128_AES_NI,PUBLIC
 .blks_loop:
    cmp      r8, r10
    cmovl    r10, r8
-   COPY_32U {rsp+5*16}, rdi, r10, r11d ; move 1-4 input blocks to stack
+   COPY_32U {r13+5*16}, rdi, r10, r11d ; move 1-4 input blocks to stack
 
    mov      r12, r10                   ; copy length to be processed
    xor      r11, r11                   ; index
 .single_blk:
-   movdqu   xmm0, oword [rsp+r11]  ; get processing blocks
+   movdqu   xmm0, oword [r13+r11]  ; get processing blocks
 
    pxor     xmm0, oword [r15]      ; whitening
 
@@ -261,18 +263,18 @@ IPPASM EncryptCFB32_RIJ128_AES_NI,PUBLIC
    aesenc     xmm0, oword [rax+8*4*SC]
    aesenclast xmm0, oword [rax+9*4*SC]
 
-   movdqu      xmm1, oword [rsp+5*16+r11] ; get src blocks from the stack
+   movdqu      xmm1, oword [r13+5*16+r11] ; get src blocks from the stack
    pxor        xmm0, xmm1                    ; xor src
-   movdqu      oword [rsp+1*16+r11],xmm0  ;and store into the stack
+   movdqu      oword [r13+1*16+r11],xmm0  ;and store into the stack
 
    add         r11, r9                       ; advance index
    sub         r12, r9                       ; decrease length
    jg          .single_blk
 
-   COPY_32U    rsi, {rsp+1*16}, r10, r11d    ; move 1-4 blocks to output
+   COPY_32U    rsi, {r13+1*16}, r10, r11d    ; move 1-4 blocks to output
 
-   movdqu      xmm0, oword [rsp+r10]; update IV
-   movdqa      oword [rsp], xmm0
+   movdqu      xmm0, oword [r13+r10]; update IV
+   movdqa      oword [r13], xmm0
 
    add         rdi, r10
    add         rsi, r10

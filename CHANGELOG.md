@@ -10,6 +10,7 @@ This is a list of notable changes to Intel® Cryptography Primitives Library, in
 
 ### Performance
 - Optimized ML-KEM for Intel® AVX-512, Intel® AVX2 and Intel® SSE4.2: matrix generation, noise sampling and hashing run in parallel Keccak lanes (8 with AVX-512, 4 with AVX2); NTT, polynomial multiplication, packing, compression and sampling use vector code; matrix-vector products are reduced once per coefficient. Outputs are unchanged.
+- Made the speed of AES-CFB and AES-OFB with segments shorter than 16 bytes more stable: it no longer depends on the stack position.
 
 ### Fixes
 - Fixed slow `ippsSMS4DecryptCFB` with segments shorter than 16 bytes on CPUs with Intel® AVX10.2, a regression in 2.4.0.

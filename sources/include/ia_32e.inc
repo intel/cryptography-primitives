@@ -137,6 +137,15 @@
   FOREACH GPR_CUR,{push}
 %endmacro
 
+; LOCAL_PTR_ALIGN64 reg: reg = first 64-byte aligned address at or above rsp. The AES CFB/OFB
+; small-segment kernels keep their staging buffer there: rsp is only 16-byte aligned, so rsp-relative
+; 16-byte accesses would cross cache lines in some processes and not in others. The frame needs 48
+; extra bytes so that the aligned buffer stays inside it. Call it after USES_XMM.
+%macro LOCAL_PTR_ALIGN64 1.nolist
+   lea  %1, [rsp + 63]
+   and  %1, -64
+%endmacro
+
 ; Restore preliminary saved by USES_GPR non-volatile GPR registers from the stack.
 ; The macro shall be called after function processing.
 %macro REST_GPR 0.nolist
